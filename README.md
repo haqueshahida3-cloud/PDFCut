@@ -101,7 +101,7 @@ A release bundle (`.aab`) needs a signing key: add a `signingConfigs` block to `
 ### Before publishing
 
 - `app.pdfcut.android` is a placeholder. Change `appId` in `capacitor.config.ts`, `applicationId` and `namespace` in `android/app/build.gradle`, and the Java package under `android/app/src/main/java/`.
-- **No APK or AAB has been built yet.** The Android project has never been compiled with Gradle or run on a device: the Java plugin (`PdfcutNative`) was checked with a Java compiler against stand-in Android classes, not against the real SDK. `.github/workflows/build-android.yml` builds a debug APK on GitHub Actions; that workflow has not been run either.
+- **Device testing and release signing are still needed.** `.github/workflows/build-android.yml` builds a debug APK (`PDFCut-Android-debug`) with Gradle on GitHub Actions, but the app has not yet been signed for release or exercised on a physical Android device.
 - Store requirements (Google Play, Samsung Galaxy Store): target API 33 or newer (this project targets 37), 64-bit and 16 KB page-size support, a signed AAB or APK, a 512×512 icon, 4–8 screenshots, and a privacy policy URL.
 
 ---

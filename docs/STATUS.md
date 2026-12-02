@@ -12,7 +12,7 @@ this repository produced the result. "Implemented" means the code exists but has
 | Unit and engine tests (Vitest) | 270 passing, including real OCR, qpdf WebAssembly encryption, Android helpers, and all 210 locale files |
 | End-to-end tests (Playwright, Chromium) | 15 passing: compression, find & replace, automation, form fields, qpdf AES-256 worker encryption, Android phone viewer layout, dashboard, viewer, command palette, theme, RTL, and axe scans of dashboard, viewer and settings |
 | Production build | `npm run build` passes (`dist/index.html` about 2.5 MB) |
-| Android build | Not built. No Android SDK or Gradle access in the development environment; see [Android](#android) |
+| Android build | Verified on GitHub Actions (`build-android.yml`): `./gradlew assembleDebug` builds and uploads `PDFCut-Android-debug` (~52.8 MB APK); see [Android](#android) |
 | Packages | `npm run dist` produces `release/pdfcut_1.0.0_amd64.deb` and `release/PDFCut-1.0.0.AppImage` |
 | Installed package (Debian 12 test host) | Installed with `apt install ./…deb`; headless CLI works without a display; GUI opens a PDF and paints pixels; uninstall leaves no launcher link or AppArmor profile |
 
@@ -88,15 +88,14 @@ Checks that were run:
 | Phone sweep at 360×640, touch, `?platform=android` | 23 screens and touch interactions: no page errors, no horizontal overflow |
 | Task dock, toasts and low-end hint | phone toasts clear both the collapsed pill (558 px vs 584 px) and the expanded 60vh sheet (241 px vs 503 px); desktop low-end hint stays inside `<main>` so it never covers the sidebar |
 | `cap sync android` (Capacitor CLI 9 on Node 24) | web assets (58 MB with all OCR models) and the config are copied into `android/` |
-| `PdfcutNative.java`, `MainActivity.java` | compile with a Java compiler against stand-in Android classes; annotations, `java.io.File` and `java.util.concurrent` were swapped for stand-ins |
+| `PdfcutNative.java`, `MainActivity.java`, Gradle APK build | `./gradlew assembleDebug` passes on GitHub Actions (`build-android.yml`, API 37) and uploads `PDFCut-Android-debug` |
 | Manifest and resources | XML is well-formed and every colour, drawable and mipmap reference resolves to a file in `res/` |
 
 A bug found on the way: pdf.js 5.6 reads `document.baseURI` while deciding whether its parser worker should fetch the asset URLs, which throws inside a worker. Every raster job (compression presets, find & replace, redaction) failed with "document is not defined" until `openPdf` passed `useWorkerFetch` explicitly. The end-to-end compression and find-and-replace tests caught it.
 
 Not verified:
 
-- No Gradle build, APK, AAB, emulator or device run. The stand-in classes used for the compile check were written from the Android documentation, so a wrong assumption about an Android API would not have been caught.
-- `.github/workflows/build-android.yml` has not been run.
+- Emulator or physical device run (no signed release AAB yet).
 - CJK documents that need a bundled character map, and JPEG 2000 or JBIG2 scans, were not rendered.
 - The `SystemBars` inset handling (`insetsHandling: 'css'`) and the `viewport-fit=cover` layout were not checked on a device with a notch or gesture bar.
 - Incoming files ("Open with PDFCut", "Share to PDFCut") were not exercised, because that needs the native layer.
