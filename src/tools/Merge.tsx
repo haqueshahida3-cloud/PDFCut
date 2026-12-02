@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Dropzone, Input, Toggle } from '../components/ui';
 import { InlineJob, Page, outName, readFileBytes } from '../components/Page';
 import { openPdf } from '../lib/pdfjs';
-import { downloadBlob, errMessage, formatBytes, parseRanges, uid } from '../lib/util';
+import { errMessage, formatBytes, parseRanges, uid } from '../lib/util';
+import { saveOutput } from '../lib/output';
 import { takePending, toast } from '../store/app';
 import { enqueue } from '../store/jobs';
 import { cn } from '../utils/cn';
@@ -90,7 +91,7 @@ export default function Merge() {
     setJobId(j.id);
     j.promise
       .then((out) => {
-        downloadBlob(out, outName(name || 'merged', ''));
+        void saveOutput(out, outName(name || 'merged', ''));
         toast({ kind: 'success', title: 'Merged PDF saved', message: `${items.length} files combined` });
       })
       .catch((e: unknown) => {
@@ -165,24 +166,27 @@ export default function Merge() {
                 <span className="grid h-8 w-8 shrink-0 cursor-grab place-items-center rounded-lg bg-line/60 text-sm font-semibold tabular-nums" aria-hidden="true">
                   {i + 1}
                 </span>
-                <FileText className="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
+                <FileText className="hidden h-5 w-5 shrink-0 text-muted sm:block" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">{it.name}</div>
                   <div className="text-xs text-muted">
                     {it.pages} pages · {formatBytes(it.size)}
                   </div>
                 </div>
-                <Input
-                  value={it.spec}
-                  onChange={(e) => patch(it.id, { spec: e.target.value })}
-                  placeholder="All pages (e.g. 1-3,7)"
-                  aria-label={`Pages to include from ${it.name}`}
-                  className="w-44"
-                />
-                <label className="flex items-center gap-2 text-xs text-muted">
-                  <Toggle checked={it.bookmark} onChange={(v) => patch(it.id, { bookmark: v })} label={`Bookmark for ${it.name}`} />
-                  Bookmark
-                </label>
+                {/* Page range and bookmark share their own row on phones; on wider screens they join the main row. */}
+                <div className="flex w-full flex-wrap items-center gap-3 sm:contents">
+                  <Input
+                    value={it.spec}
+                    onChange={(e) => patch(it.id, { spec: e.target.value })}
+                    placeholder="All pages (e.g. 1-3,7)"
+                    aria-label={`Pages to include from ${it.name}`}
+                    className="w-44"
+                  />
+                  <label className="flex items-center gap-2 text-xs text-muted">
+                    <Toggle checked={it.bookmark} onChange={(v) => patch(it.id, { bookmark: v })} label={`Bookmark for ${it.name}`} />
+                    Bookmark
+                  </label>
+                </div>
                 <div className="flex gap-1">
                   <Button size="sm" variant="ghost" aria-label={`Move ${it.name} up`} onClick={() => move(i, i - 1)} disabled={i === 0}>
                     <ArrowUp className="h-4 w-4" />

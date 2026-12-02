@@ -19,6 +19,11 @@ export interface Job {
   finishedAt?: number;
   eta?: number;
   error?: string;
+  /**
+   * Automatic, short-lived work that belongs to the screen that started it (page analysis, reading
+   * form fields). The tool reports it inline, so the background dock leaves it out once it succeeds.
+   */
+  quiet?: boolean;
 }
 
 export interface JobCtx {
@@ -194,9 +199,9 @@ function finish(id: string, status: 'done' | 'error' | 'cancelled', value?: unkn
 }
 
 /** Queues a job. The returned promise settles when the job finishes, fails or is cancelled. */
-export function enqueue<T>(title: string, runner: Runner<T>): { id: string; promise: Promise<T> } {
+export function enqueue<T>(title: string, runner: Runner<T>, options?: { quiet?: boolean }): { id: string; promise: Promise<T> } {
   const id = uid();
-  const job: Job = { id, title, status: 'queued', progress: 0, message: '', createdAt: Date.now() };
+  const job: Job = { id, title, status: 'queued', progress: 0, message: '', createdAt: Date.now(), quiet: options?.quiet };
   useJobs.setState((s) => ({ jobs: [job, ...s.jobs].slice(0, 60) }));
   let resolve!: (v: T) => void;
   let reject!: (e: unknown) => void;
@@ -229,7 +234,7 @@ export function retryJob(id: string): string | null {
   const runner = failedRunners.get(id);
   if (!job || !runner) return null;
   failedRunners.delete(id);
-  const next = enqueue(job.title, runner);
+  const next = enqueue(job.title, runner, { quiet: job.quiet });
   return next.id;
 }
 

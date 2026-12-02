@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { Button, Card, Dropzone, Field, Input } from '../components/ui';
 import { Page, loadPdfFile, outName, zipFiles } from '../components/Page';
 import { pageText, readAttachments, readInfo, type PdfDoc, type TextBox } from '../lib/pdfjs';
-import { downloadBlob, errMessage, formatBytes, parseRanges } from '../lib/util';
+import { errMessage, formatBytes, parseRanges } from '../lib/util';
+import { saveOutput } from '../lib/output';
 import { toast } from '../store/app';
 import { enqueue } from '../store/jobs';
 
@@ -80,12 +81,12 @@ export default function Extract() {
             toast({ kind: 'info', title: 'Nothing found' });
             return;
           }
-          if (out.length === 1) downloadBlob(out[0].data, out[0].name);
-          else downloadBlob(await zipFiles(out), outName(f.name, '-extracted', 'zip'), 'application/zip');
+          if (out.length === 1) void saveOutput(out[0].data, out[0].name);
+          else void saveOutput(await zipFiles(out), outName(f.name, '-extracted', 'zip'), 'application/zip');
           toast({ kind: 'success', title: `${out.length} file${out.length === 1 ? '' : 's'} extracted` });
           return;
         }
-        downloadBlob(out.data, out.name, out.type);
+        void saveOutput(out.data, out.name, out.type);
         toast({ kind: 'success', title: 'Extracted', message: out.name });
       })
       .catch((e: unknown) => {

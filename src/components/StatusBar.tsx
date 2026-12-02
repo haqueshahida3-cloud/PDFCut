@@ -2,6 +2,7 @@
 import { Loader2, Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { formatBytes, heapInfo } from '../lib/util';
+import { isAndroid } from '../lib/platform';
 import { useApp } from '../store/app';
 import { useJobs } from '../store/jobs';
 import { useSettings } from '../store/settings';
@@ -13,7 +14,7 @@ export function StatusBar() {
   const perf = useSettings((s) => s.performanceMode);
   const heap = heapInfo();
   return (
-    <footer role="contentinfo" className="glass relative z-20 flex h-7 shrink-0 items-center gap-4 border-t border-line px-3 text-xs text-muted">
+    <footer role="contentinfo" className="glass relative z-20 hidden h-7 shrink-0 items-center gap-4 border-t border-line px-3 text-xs text-muted md:flex">
       <span className="font-medium text-fg">{t(`nav.${route}`, { defaultValue: route })}</span>
       {active > 0 && (
         <span className="flex items-center gap-1" role="status">
@@ -23,7 +24,7 @@ export function StatusBar() {
       )}
       <span className="ms-auto flex items-center gap-1">
         <Lock className="h-3 w-3" aria-hidden="true" />
-        Offline · files stay on this computer
+        {isAndroid() ? 'Offline · files stay on this device' : 'Offline · files stay on this computer'}
       </span>
       {perf && <span>Performance mode</span>}
       {heap && <span className="tabular-nums">JS heap {formatBytes(heap.used)}</span>}

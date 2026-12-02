@@ -18,6 +18,7 @@ import {
 import { ToastHost } from './components/ui';
 import { navigate, useApp } from './store/app';
 import { useSettings } from './store/settings';
+import { platform } from './lib/platform';
 import { watchTheme } from './themes/themes';
 import { findTool } from './tools/registry';
 
@@ -28,6 +29,11 @@ export default function App() {
   const Screen = def?.component;
 
   useEffect(() => watchTheme(), []);
+
+  // Lets CSS and the tests tell the three builds apart.
+  useEffect(() => {
+    document.documentElement.dataset.platform = platform();
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -66,7 +72,15 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion={reduce ? 'always' : 'user'}>
-      <div className="fixed inset-0 flex flex-col bg-bg text-fg">
+      <div
+        className="fixed inset-0 flex flex-col bg-bg text-fg"
+        style={{
+          paddingTop: 'var(--inset-top)',
+          paddingRight: 'var(--inset-right)',
+          paddingBottom: 'var(--inset-bottom)',
+          paddingLeft: 'var(--inset-left)',
+        }}
+      >
         <Wallpaper />
         <TitleBar />
         <div className="relative z-10 flex min-h-0 flex-1">

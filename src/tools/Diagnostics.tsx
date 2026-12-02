@@ -6,7 +6,8 @@ import { Button, Card, Select } from '../components/ui';
 import { Page } from '../components/Page';
 import { openPdf } from '../lib/pdfjs';
 import { renderPageTo } from '../lib/pdfjs';
-import { downloadBlob, getLogs, heapInfo, isLowEndDevice, formatBytes, type LogEntry } from '../lib/util';
+import { getLogs, heapInfo, isLowEndDevice, formatBytes, type LogEntry } from '../lib/util';
+import { saveOutput } from '../lib/output';
 import { setSettings, useSettings } from '../store/settings';
 import { enqueue } from '../store/jobs';
 import { toast } from '../store/app';
@@ -112,7 +113,7 @@ export default function Diagnostics() {
       settings: { ...s, wallpaperImage: s.wallpaperImage ? '[omitted]' : '' },
       logs: getLogs(),
     };
-    downloadBlob(JSON.stringify(report, null, 2), 'pdfcut-diagnostics.json', 'application/json');
+    void saveOutput(JSON.stringify(report, null, 2), 'pdfcut-diagnostics.json', 'application/json');
   };
 
   const rows: Array<{ label: string; value: string; ok: boolean | null; target: string }> = [

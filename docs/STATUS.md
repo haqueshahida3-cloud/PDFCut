@@ -8,10 +8,11 @@ this repository produced the result. "Implemented" means the code exists but has
 | Gate | Result |
 |------|--------|
 | TypeScript (strict) | `npm run typecheck` passes |
-| ESLint 9 | 0 errors, 14 warnings (React Compiler hook rules, tracked, see `eslint.config.js`) |
+| ESLint 9 | 0 errors, 15 warnings (React Compiler hook rules, tracked, see `eslint.config.js`) |
 | Unit and engine tests (Vitest) | 264 passing, including real OCR, qpdf WebAssembly encryption, and all 210 locale files |
 | End-to-end tests (Playwright, Chromium) | 13 passing: compression, find & replace, automation, form fields, dashboard, viewer, command palette, theme, RTL, and axe scans of dashboard, viewer and settings |
 | Production build | `npm run build` passes (`dist/index.html` about 2.5 MB) |
+| Android build | Not built. No Android SDK or Gradle access in the development environment; see [Android](#android) |
 | Packages | `npm run dist` produces `release/pdfcut_1.0.0_amd64.deb` and `release/PDFCut-1.0.0.AppImage` |
 | Installed package (Debian 12 test host) | Installed with `apt install ./…deb`; headless CLI works without a display; GUI opens a PDF and paints pixels; uninstall leaves no launcher link or AppArmor profile |
 
@@ -29,7 +30,7 @@ See `docs/AUDIT.md`: 15 findings, each marked fixed, partial or open.
 - qpdf (WebAssembly): encrypt, decrypt, wrong-password rejection, linearize — verified.
 - Job retry for failed jobs and an operation history — implemented; retry works only for failures from the current session.
 - Viewer tabs are restored after navigation — implemented, not covered by an automated test.
-- Recent files: bytes are stored only up to 150 MB — implemented.
+- Recent files: bytes are stored only up to 150 MB (64 MB on Android) — implemented.
 
 ### C. UI/UX
 - Status bar (view, background tasks, offline badge, performance mode, heap, language) — verified in a screenshot.
@@ -69,6 +70,37 @@ See `docs/AUDIT.md`: 15 findings, each marked fixed, partial or open.
 - `npm install`, `npm run build` and `npm run dist` — verified on the test host (Debian 12).
 - Not yet verified on Ubuntu 24.04. The package declares the Ubuntu `t64` library names.
 
+## Android
+
+The web app is wrapped with Capacitor 9 (`android/`, `capacitor.config.ts`). What exists:
+
+- `PdfcutNative` (Java) — saves into `Documents/PDFCut` through MediaStore, "Save as…" through the system picker, the share sheet, opening a result in another app, the system print service, links opened in other apps, device facts, and PDFs that other apps hand to PDFCut (VIEW, SEND and SEND_MULTIPLE intent filters). It is registered in `MainActivity`.
+- The web layer reaches it through `src/lib/native.ts` and `src/lib/output.ts`; `src/lib/android.ts` handles the back button, incoming files and the system bar style.
+- Phone layouts for every tool, the task dock as a pill that expands into a sheet, and toasts and the low-end hint placed above the pill.
+- Launcher icons and splash colours generated from `public/icon.svg` by `npm run icons:android`.
+- pdf.js character maps, standard fonts and JPX/JBIG2 decoders are served from the app bundle, and OCR models for 23 languages are bundled by `npm run assets:android`.
+
+Checks that were run:
+
+| Check | Result |
+| --- | --- |
+| TypeScript, ESLint, unit tests, end-to-end tests | pass after the Android changes (264 unit, 13 end-to-end) |
+| Phone sweep at 360×640, touch, `?platform=android` | 24 screens: no page errors, no horizontal overflow. Run before the last layout edits (Merge page-range row, toast offset) |
+| Task dock and toasts at 360×640 | pill height, expanded sheet and bottom clearance measured; a toast clears the collapsed pill (558 px bottom, pill top 584 px) |
+| `cap sync android` (Capacitor CLI 9 on Node 24) | web assets (58 MB with all OCR models) and the config are copied into `android/` |
+| `PdfcutNative.java`, `MainActivity.java` | compile with a Java compiler against stand-in Android classes; annotations, `java.io.File` and `java.util.concurrent` were swapped for stand-ins |
+| Manifest and resources | XML is well-formed and every colour, drawable and mipmap reference resolves to a file in `res/` |
+
+A bug found on the way: pdf.js 5.6 reads `document.baseURI` while deciding whether its parser worker should fetch the asset URLs, which throws inside a worker. Every raster job (compression presets, find & replace, redaction) failed with "document is not defined" until `openPdf` passed `useWorkerFetch` explicitly. The end-to-end compression and find-and-replace tests caught it.
+
+Not verified:
+
+- No Gradle build, APK, AAB, emulator or device run. The stand-in classes used for the compile check were written from the Android documentation, so a wrong assumption about an Android API would not have been caught.
+- `.github/workflows/build-android.yml` has not been run.
+- CJK documents that need a bundled character map, and JPEG 2000 or JBIG2 scans, were not rendered.
+- The `SystemBars` inset handling (`insetsHandling: 'css'`) and the `viewport-fit=cover` layout were not checked on a device with a notch or gesture bar.
+- Incoming files ("Open with PDFCut", "Share to PDFCut") were not exercised, because that needs the native layer.
+
 ## Not included in this round
 
 - Layers and a global annotation manager (annotation list across pages).
@@ -78,6 +110,6 @@ See `docs/AUDIT.md`: 15 findings, each marked fixed, partial or open.
 - Digital signatures (PKCS#12 signing and verification), PDF/A, form filling in the viewer, scanner (SANE) support.
 - Word, Excel, PowerPoint, EPUB and TIFF conversion; editing existing text in place.
 - Near-duplicate page detection (only identical content is detected).
-- Offline OCR for languages other than English (they download once from the Tesseract data CDN).
+- Offline OCR for languages other than English on the desktop and web builds (they download once from the Tesseract data CDN). The Android build bundles 23 languages.
 - Keyboard shortcut remapping, multi-window.
 - Measured performance on 4 GB hardware and on Ubuntu 24.04.

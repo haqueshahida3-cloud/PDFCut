@@ -8,3 +8,11 @@ test-results/
 !.env.example
 *.swp
 *.swp
+
+# Runtime assets copied from node_modules by scripts/prepare-assets.mjs
+public/wasm/
+public/ocr/lang/
+public/ocr/tesseract-core-relaxedsimd-lstm.wasm.js
+public/pdfjs/cmaps/
+public/pdfjs/standard_fonts/
+public/pdfjs/wasm/

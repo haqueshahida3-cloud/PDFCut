@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { Button, Card, Dropzone, Field, Input, Segmented, Select } from '../components/ui';
 import { InlineJob, Page, loadPdfFile, outName, readFileBytes, zipFiles } from '../components/Page';
 import { openPdf, pageText } from '../lib/pdfjs';
-import { downloadBlob, errMessage, parseRanges, stripExt } from '../lib/util';
+import { errMessage, parseRanges, stripExt } from '../lib/util';
+import { saveOutput } from '../lib/output';
+import { isAndroid } from '../lib/platform';
 import { toast } from '../store/app';
 import { enqueue } from '../store/jobs';
 
@@ -62,7 +64,7 @@ function PdfToImages() {
     j.promise
       .then(async (files) => {
         const zip = await zipFiles(files);
-        downloadBlob(zip, outName(f.name, '-images', 'zip'), 'application/zip');
+        void saveOutput(zip, outName(f.name, '-images', 'zip'), 'application/zip');
         toast({ kind: 'success', title: `Exported ${files.length} image${files.length === 1 ? '' : 's'}` });
       })
       .catch((e: unknown) => {
@@ -102,7 +104,7 @@ function PdfToImages() {
           <Input value={range} onChange={(e) => setRange(e.target.value)} placeholder="All pages" />
         </Field>
       </div>
-      <p className="text-xs text-muted">TIFF export is not available in the browser build.</p>
+      <p className="text-xs text-muted">{isAndroid() ? 'TIFF export is not available on Android.' : 'TIFF export is not available in the browser build.'}</p>
       <div className="flex justify-end">
         <Button variant="primary" onClick={run} disabled={!file}>
           Export as ZIP
@@ -151,7 +153,7 @@ function ImagesToPdf() {
     setJobId(j.id);
     j.promise
       .then((out) => {
-        downloadBlob(out, 'images.pdf', 'application/pdf');
+        void saveOutput(out, 'images.pdf', 'application/pdf');
         toast({ kind: 'success', title: 'PDF created', message: `${list.length} page${list.length === 1 ? '' : 's'}` });
       })
       .catch((e: unknown) => {
@@ -226,7 +228,7 @@ function PdfToText() {
     j.promise
       .then((text) => {
         const mime = format === 'html' ? 'text/html' : format === 'md' ? 'text/markdown' : 'text/plain';
-        downloadBlob(text, outName(f.name, '', format), `${mime};charset=utf-8`);
+        void saveOutput(text, outName(f.name, '', format), `${mime};charset=utf-8`);
         toast({ kind: 'success', title: 'Text extracted' });
       })
       .catch((e: unknown) => {
@@ -278,7 +280,7 @@ function TextToPdf() {
     setJobId(j.id);
     j.promise
       .then((out) => {
-        downloadBlob(out, outName(sourceName, ''), 'application/pdf');
+        void saveOutput(out, outName(sourceName, ''), 'application/pdf');
         toast({ kind: 'success', title: 'PDF created' });
       })
       .catch((e: unknown) => {

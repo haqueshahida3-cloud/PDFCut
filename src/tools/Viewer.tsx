@@ -24,7 +24,10 @@ import {
 } from 'lucide-react';
 import { Button, Dropzone, EmptyState, Segmented, Select, useDebounced } from '../components/ui';
 import { PdfCanvas, PdfThumb, type NormRect } from '../components/PdfView';
-import { Page, loadPdfFile, printPdf } from '../components/Page';
+import { Page, loadPdfFile } from '../components/Page';
+import { printOutput } from '../lib/output';
+import { useIsPhone } from '../lib/media';
+import { isAndroid } from '../lib/platform';
 import { openPdf, pageText, readOutline, type OutlineItem, type PdfDoc } from '../lib/pdfjs';
 import { errMessage, uid, whenIdle } from '../lib/util';
 import { addRecent, loadRecentBytes, setOpenTabs, setReadingPage, takePending, toast, useApp } from '../store/app';
@@ -41,6 +44,7 @@ interface Tab {
 
 export default function Viewer() {
   const { t } = useTranslation();
+  const phone = useIsPhone();
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [splitId, setSplitId] = useState<string | null>(null);
@@ -132,7 +136,7 @@ export default function Viewer() {
 
   useEffect(() => {
     const onPrint = (): void => {
-      if (active) printPdf(active.bytes);
+      if (active) void printOutput(active.bytes, active.name);
     };
     window.addEventListener('pdfcut:print', onPrint);
     return () => window.removeEventListener('pdfcut:print', onPrint);
@@ -169,12 +173,16 @@ export default function Viewer() {
             multiple
             accept="application/pdf,.pdf"
             title={t('common.drop_hint')}
-            hint="Everything stays on this computer."
+            hint={isAndroid() ? 'Everything stays on this device.' : 'Everything stays on this computer.'}
             onFiles={(files) => void openFiles(files)}
             icon={<BookOpen className="h-7 w-7" />}
           />
         )}
-        <EmptyState icon={<BookOpen className="h-6 w-6" />} title="Tip" text="Press Ctrl+O to open a PDF, or drop one anywhere in the window." />
+        <EmptyState
+          icon={<BookOpen className="h-6 w-6" />}
+          title="Tip"
+          text={isAndroid() ? 'Tap the box above to choose a PDF, or open one from another app with "Open with PDFCut".' : 'Press Ctrl+O to open a PDF, or drop one anywhere in the window.'}
+        />
       </Page>
     );
   }
@@ -215,20 +223,23 @@ export default function Viewer() {
         <Button size="sm" variant="ghost" icon={<Plus className="h-4 w-4" />} onClick={() => fileRef.current?.click()}>
           Open
         </Button>
-        <Button
-          size="sm"
-          variant={second ? 'primary' : 'ghost'}
-          icon={<Columns2 className="h-4 w-4" />}
-          onClick={() => {
-            if (second) setSplitId(null);
-            else {
-              const other = tabs.find((x) => x.id !== activeId);
-              setSplitId(other ? other.id : activeId);
-            }
-          }}
-        >
-          Split view
-        </Button>
+        {/* Two panes side by side leave nothing readable on a phone, so the option is desktop-only. */}
+        {!phone && (
+          <Button
+            size="sm"
+            variant={second ? 'primary' : 'ghost'}
+            icon={<Columns2 className="h-4 w-4" />}
+            onClick={() => {
+              if (second) setSplitId(null);
+              else {
+                const other = tabs.find((x) => x.id !== activeId);
+                setSplitId(other ? other.id : activeId);
+              }
+            }}
+          >
+            Split view
+          </Button>
+        )}
         {loading && <span className="ms-2 text-xs text-muted">Opening…</span>}
       </div>
       <div className="flex min-h-0 flex-1">
@@ -303,6 +314,7 @@ function ThumbRow({ index, style, data }: ListChildComponentProps<ThumbData>) {
 
 function ViewPane({ tab }: { tab: Tab }) {
   const { t } = useTranslation();
+  const phone = useIsPhone();
   const doc = tab.doc;
   const n = doc.numPages;
   const key = `${tab.name}:${tab.size}`;
@@ -310,7 +322,8 @@ function ViewPane({ tab }: { tab: Tab }) {
   const [mode, setMode] = useState<ViewMode>('continuous');
   const [zoomSel, setZoomSel] = useState<string>('100');
   const [reading, setReading] = useState<Reading>('normal');
-  const [side, setSide] = useState<Side>('thumbs');
+  // Thumbnails open by default where there is room for them; on a phone the page comes first.
+  const [side, setSide] = useState<Side>(() => (typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches ? 'thumbs' : null));
   const [focus, setFocus] = useState(false);
   const [presenting, setPresenting] = useState(false);
   const [autoScroll, setAutoScroll] = useState(false);
@@ -537,6 +550,15 @@ function ViewPane({ tab }: { tab: Tab }) {
     setSpeaking(true);
   };
 
+  // On a phone the side panel covers the page, so choosing a page closes it again.
+  const pick = useCallback(
+    (p: number) => {
+      goTo(p);
+      if (phone) setSide(null);
+    },
+    [goTo, phone],
+  );
+
   const bump = (d: number): void => {
     const base = zoomSel === 'page' ? 100 : Number(zoomSel);
     setZoomSel(String(Math.min(400, Math.max(25, base + d))));
@@ -594,7 +616,13 @@ function ViewPane({ tab }: { tab: Tab }) {
       aria-label={tab.name}
     >
       {!focus && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+        <div
+          className={cn(
+            'flex items-center gap-2 border-b border-line px-3 py-2',
+            // One swipeable row on phones; wraps onto a second line on wider screens.
+            phone ? 'flex-nowrap overflow-x-auto' : 'flex-wrap',
+          )}
+        >
           <Segmented
             id={`side-${docKey}`}
             label="Side panel"
@@ -605,9 +633,10 @@ function ViewPane({ tab }: { tab: Tab }) {
               { value: 'outline', label: <List className="h-4 w-4" aria-label="Bookmarks" /> },
               { value: 'search', label: <Search className="h-4 w-4" aria-label="Search" /> },
             ]}
+            className="shrink-0"
           />
-          {pageIcon}
-          <Select value={zoomSel} onChange={(e) => setZoomSel(e.target.value)} aria-label="Zoom" className="h-8 w-28">
+          <div className="shrink-0">{pageIcon}</div>
+          <Select value={zoomSel} onChange={(e) => setZoomSel(e.target.value)} aria-label="Zoom" className="h-8 w-28 shrink-0">
             <option value="page">Fit page</option>
             {[50, 75, 100, 125, 150, 200, 300].map((z) => (
               <option key={z} value={z}>
@@ -625,13 +654,14 @@ function ViewPane({ tab }: { tab: Tab }) {
               { value: 'single', label: 'Single' },
               { value: 'two', label: 'Two-page' },
             ]}
+            className="shrink-0"
           />
-          <Select value={reading} onChange={(e) => setReading(e.target.value as Reading)} aria-label="Reading mode" className="h-8 w-28">
+          <Select value={reading} onChange={(e) => setReading(e.target.value as Reading)} aria-label="Reading mode" className="h-8 w-28 shrink-0">
             <option value="normal">Normal</option>
             <option value="dark">Dark</option>
             <option value="sepia">Sepia</option>
           </Select>
-          <div className="ms-auto flex items-center gap-1">
+          <div className="ms-auto flex shrink-0 items-center gap-1">
             <button
               type="button"
               className="btn btn-ghost btn-sm h-8 w-8 p-0"
@@ -656,7 +686,7 @@ function ViewPane({ tab }: { tab: Tab }) {
             <button type="button" className="btn btn-ghost btn-sm h-8 w-8 p-0" aria-label="Focus mode" onClick={() => setFocus(true)}>
               <Focus className="h-4 w-4" />
             </button>
-            <button type="button" className="btn btn-ghost btn-sm h-8 w-8 p-0" aria-label={t('common.save')} onClick={() => printPdf(tab.bytes)}>
+            <button type="button" className="btn btn-ghost btn-sm h-8 w-8 p-0" aria-label={t('common.save')} onClick={() => void printOutput(tab.bytes, tab.name)}>
               <Printer className="h-4 w-4" />
             </button>
           </div>
@@ -668,13 +698,30 @@ function ViewPane({ tab }: { tab: Tab }) {
         </button>
       )}
 
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         {!focus && side && (
-          <aside className="flex w-56 shrink-0 flex-col overflow-hidden border-e border-line">
+          // A phone has no room for a side column, so the panel covers the page until it is closed
+          // or a page is chosen.
+          <aside
+            className={cn(
+              'flex shrink-0 flex-col overflow-hidden border-e border-line',
+              phone ? 'absolute inset-0 z-20 bg-surface' : 'w-56',
+            )}
+          >
+            {phone && (
+              <div className="flex shrink-0 items-center justify-between border-b border-line px-3 py-2">
+                <span className="text-sm font-semibold">{side === 'thumbs' ? 'Thumbnails' : side === 'outline' ? 'Bookmarks' : 'Search'}</span>
+                <button type="button" className="btn btn-ghost btn-sm h-8 w-8 p-0" aria-label="Close panel" onClick={() => setSide(null)}>
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            )}
             {side === 'thumbs' && (
-              <FixedSizeList height={Math.max(0, box.h)} width={224} itemCount={n} itemSize={200} itemData={{ doc, docKey, current, goTo }}>
-                {ThumbRow}
-              </FixedSizeList>
+              <div className="flex justify-center">
+                <FixedSizeList height={Math.max(0, box.h - (phone ? 49 : 0))} width={Math.min(224, box.w)} itemCount={n} itemSize={200} itemData={{ doc, docKey, current, goTo: pick }}>
+                  {ThumbRow}
+                </FixedSizeList>
+              </div>
             )}
             {side === 'outline' && (
               <ul className="space-y-0.5 overflow-auto p-2">
@@ -683,7 +730,7 @@ function ViewPane({ tab }: { tab: Tab }) {
                   <li key={i}>
                     <button
                       type="button"
-                      onClick={() => goTo(o.page + 1)}
+                      onClick={() => pick(o.page + 1)}
                       style={{ paddingInlineStart: `${0.5 + o.depth * 0.9}rem` }}
                       className="w-full truncate rounded-lg py-1.5 pe-2 text-start text-sm hover:bg-line/50"
                     >
@@ -703,7 +750,7 @@ function ViewPane({ tab }: { tab: Tab }) {
                 <ul className="min-h-0 flex-1 space-y-1 overflow-auto">
                   {results.slice(0, 500).map((r) => (
                     <li key={r.page}>
-                      <button type="button" onClick={() => goTo(r.page)} className="w-full rounded-lg p-2 text-start text-xs hover:bg-line/50">
+                      <button type="button" onClick={() => pick(r.page)} className="w-full rounded-lg p-2 text-start text-xs hover:bg-line/50">
                         <span className="block font-semibold">Page {r.page}</span>
                         <span className="block truncate text-muted">{r.snippet}</span>
                       </button>
@@ -745,8 +792,19 @@ function ViewPane({ tab }: { tab: Tab }) {
       {presenting && (
         <div className="fixed inset-0 z-[70] grid place-items-center bg-black" onClick={() => setCurrent((c) => (c < n ? c + 1 : c))}>
           <PdfCanvas doc={doc} pageNo={current} width={pw} height={pw * (sh / sw)} />
-          <div className="absolute bottom-4 text-sm text-white/70">
-            {current} / {n} · ← → to move · Esc to exit
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm absolute end-4 top-4"
+            style={{ marginTop: 'var(--inset-top)' }}
+            onClick={(e) => {
+              e.stopPropagation();
+              setPresenting(false);
+            }}
+          >
+            Exit
+          </button>
+          <div className="absolute bottom-4 text-sm text-white/70" style={{ marginBottom: 'var(--inset-bottom)' }}>
+            {current} / {n} · {phone ? 'tap to move on' : '← → to move · Esc to exit'}
           </div>
         </div>
       )}
