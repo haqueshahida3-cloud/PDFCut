@@ -1,12 +1,13 @@
 // Page editor: non-destructive model (order, rotation, crop, blanks) with unlimited undo/redo,
 // autosave and crash recovery. Thumbnails are virtualized, and the PDF is only rebuilt on save.
-import { ArrowLeftRight, Copy, FilePlus, Redo2, RotateCcw, RotateCw, Scissors, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, ArrowRight, CheckSquare, Copy, FilePlus, Redo2, RotateCcw, RotateCw, Scissors, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Button, Card, Dropzone, Field, Input, Segmented, Select, Toggle } from '../components/ui';
 import { InlineJob, Page, ThumbGrid, loadPdfFile, outName } from '../components/Page';
 import { PdfThumb } from '../components/PdfView';
 import type { PdfDoc } from '../lib/pdfjs';
-import { errMessage, downloadBlob, uid } from '../lib/util';
+import { errMessage, uid } from '../lib/util';
+import { saveOutput } from '../lib/output';
 import { kvDel, kvGet, kvSet } from '../lib/util';
 import { toast } from '../store/app';
 import { enqueue } from '../store/jobs';
@@ -45,6 +46,8 @@ export default function PageEditor() {
   const [hist, setHist] = useState<Hist>({ past: [], present: [], future: [] });
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [anchor, setAnchor] = useState<number | null>(null);
+  // Phones have no Ctrl+click, so a toggle makes every tap add to (or remove from) the selection.
+  const [multi, setMulti] = useState(false);
   const [mode, setMode] = useState<'single' | 'nup' | 'booklet'>('single');
   const [paper, setPaper] = useState<'none' | 'a4' | 'letter' | 'a3' | 'a5' | 'legal'>('none');
   const [cols, setCols] = useState(2);
@@ -69,7 +72,7 @@ export default function PageEditor() {
     let alive = true;
     setStructure(null);
     setVisuals([]);
-    const structureJob = enqueue(`Analyze ${file.name}`, (ctx) => ctx.work<PageStructure>('analyze.structure', { bytes: file.bytes }));
+    const structureJob = enqueue(`Analyze ${file.name}`, (ctx) => ctx.work<PageStructure>('analyze.structure', { bytes: file.bytes }), { quiet: true });
     structureJob.promise.then((s) => alive && setStructure(s)).catch(() => undefined);
     const acc: Array<PageVisual | undefined> = [];
     void scanPageVisuals(file.doc, () => !alive, (index, v) => {
@@ -149,7 +152,7 @@ export default function PageEditor() {
       const a = Math.min(anchor, i);
       const b = Math.max(anchor, i);
       setSel(new Set(items.slice(a, b + 1).map((x) => x.id)));
-    } else if (e.ctrlKey || e.metaKey) {
+    } else if (multi || e.ctrlKey || e.metaKey) {
       setSel((prev) => {
         const next = new Set(prev);
         if (next.has(id)) next.delete(id);
@@ -189,6 +192,14 @@ export default function PageEditor() {
         sel.has(it.id) && it.src >= 0 ? { ...it, crop: { t: crop.t / 100, b: crop.b / 100, l: crop.l / 100, r: crop.r / 100 } } : it,
       ),
     );
+  /** Moves the single selected page one place earlier or later (the touch alternative to dragging). */
+  const nudge = (d: number): void => {
+    if (sel.size !== 1) return;
+    const from = items.findIndex((it) => sel.has(it.id));
+    const to = from + d;
+    if (from < 0 || to < 0 || to >= items.length) return;
+    moveItem(from, to);
+  };
   const moveItem = (from: number, to: number): void => {
     if (from === to) return;
     commit((list) => {
@@ -214,7 +225,7 @@ export default function PageEditor() {
     setJobId(j.id);
     j.promise
       .then((out) => {
-        downloadBlob(out, outName(name, '-edited'));
+        void saveOutput(out, outName(name, '-edited'));
         void kvDel(`pages:${name}:${size}`).catch(() => undefined);
         dirtyRef.current = false;
         toast({ kind: 'success', title: 'Saved as a new file', message: outName(name, '-edited') });
@@ -260,6 +271,15 @@ export default function PageEditor() {
         </button>
         <button type="button" className={iconBtn} onClick={() => setSel(new Set())} disabled={!hasSel}>
           Clear
+        </button>
+        <button
+          type="button"
+          className={cn(iconBtn, multi && 'bg-accent-soft text-accent')}
+          aria-pressed={multi}
+          onClick={() => setMulti((v) => !v)}
+          title="Every tap adds or removes a page from the selection"
+        >
+          <CheckSquare className="h-4 w-4" /> Multi-select
         </button>
         <span className="mx-2 h-5 w-px bg-line" aria-hidden="true" />
         <button
@@ -315,10 +335,17 @@ export default function PageEditor() {
         <button type="button" className={cn(iconBtn, 'text-red-500')} onClick={deleteSel} disabled={!hasSel}>
           <Trash2 className="h-4 w-4" /> Delete
         </button>
+        <span className="mx-2 h-5 w-px bg-line" aria-hidden="true" />
+        <button type="button" className={iconBtn} onClick={() => nudge(-1)} disabled={sel.size !== 1} aria-label="Move selected page earlier" title="Move selected page earlier">
+          <ArrowLeft className="h-4 w-4" /> Earlier
+        </button>
+        <button type="button" className={iconBtn} onClick={() => nudge(1)} disabled={sel.size !== 1} aria-label="Move selected page later" title="Move selected page later">
+          <ArrowRight className="h-4 w-4" /> Later
+        </button>
       </Card>
 
       <div className="grid gap-5 xl:grid-cols-[1fr_300px]">
-        <div className="h-[560px] min-w-0">
+        <div className="h-[60vh] min-h-[320px] min-w-0 xl:h-[560px]">
           <ThumbGrid
             count={items.length}
             cellW={130}
@@ -371,7 +398,7 @@ export default function PageEditor() {
           />
         </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <Card className="space-y-3">
             <div className="text-sm font-semibold">Crop selected pages (%)</div>
             <div className="grid grid-cols-4 gap-2">
@@ -434,7 +461,7 @@ export default function PageEditor() {
             {mode === 'booklet' && <p className="text-xs text-muted">Booklet pages are imposed for saddle-stitch printing: print double-sided, then fold and staple in the middle.</p>}
           </Card>
           <p className="text-xs text-muted">
-            Tip: click to select, Shift+click for a range, Ctrl+click to add. Drag thumbnails to reorder. Ctrl+Z / Ctrl+Shift+Z undo and redo.
+            Tip: tap a page to select it; Multi-select adds or removes pages with every tap (on a keyboard: Shift+click for a range, Ctrl+click to add). Drag thumbnails to reorder, or select one page and use Earlier / Later. Ctrl+Z / Ctrl+Shift+Z undo and redo.
           </p>
         </div>
       </div>

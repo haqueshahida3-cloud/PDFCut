@@ -7,7 +7,9 @@ import { PdfCanvas } from '../components/PdfView';
 import { InlineJob, Page, loadPdfFile, outName } from '../components/Page';
 import type { FormFieldInfo, NewField } from '../lib/pdf/forms';
 import type { PdfDoc } from '../lib/pdfjs';
-import { downloadBlob, errMessage } from '../lib/util';
+import { errMessage } from '../lib/util';
+import { useMeasuredWidth } from '../lib/media';
+import { saveOutput } from '../lib/output';
 import { toast } from '../store/app';
 import { enqueue } from '../store/jobs';
 
@@ -29,7 +31,7 @@ interface Draft {
 }
 
 const PREVIEW_W = 340;
-const PREVIEW_H = PREVIEW_W * 1.414;
+const PREVIEW_RATIO = 1.414;
 
 export default function Forms() {
   const [file, setFile] = useState<Loaded | null>(null);
@@ -37,6 +39,8 @@ export default function Forms() {
   const [draft, setDraft] = useState<Draft>({ type: 'text', name: 'field_1', page: 0, x: 10, y: 10, w: 40, h: 6 });
   const [pending, setPending] = useState<NewField[]>([]);
   const [jobId, setJobId] = useState<string | null>(null);
+  // The preview shrinks to the width of its column so the card never overflows a phone screen.
+  const [previewRef, previewW] = useMeasuredWidth();
 
   const load = async (files: File[]): Promise<void> => {
     const f = files[0];
@@ -45,7 +49,7 @@ export default function Forms() {
       const { bytes, doc } = await loadPdfFile(f);
       setFile({ name: f.name, size: f.size, bytes, doc });
       setPending([]);
-      const j = enqueue(`Read fields of ${f.name}`, (ctx) => ctx.work<FormFieldInfo[]>('forms.inspect', { bytes }));
+      const j = enqueue(`Read fields of ${f.name}`, (ctx) => ctx.work<FormFieldInfo[]>('forms.inspect', { bytes }), { quiet: true });
       j.promise.then(setFields).catch((e: unknown) => toast({ kind: 'error', title: 'Could not read form fields', message: errMessage(e) }));
     } catch (e) {
       toast({ kind: 'error', title: 'Could not open this PDF', message: errMessage(e) });
@@ -74,7 +78,7 @@ export default function Forms() {
     setJobId(j.id);
     j.promise
       .then((out) => {
-        downloadBlob(out, outName(name, kind === 'create' ? '-forms' : '-flattened'));
+        void saveOutput(out, outName(name, kind === 'create' ? '-forms' : '-flattened'));
         toast({ kind: 'success', title: kind === 'create' ? 'Fields added' : 'Form flattened', message: 'Saved as a new file.' });
         if (kind === 'create') setPending([]);
       })
@@ -99,7 +103,7 @@ export default function Forms() {
   return (
     <Page title="Form fields" desc={`${file.name} · ${fields?.length ?? '…'} existing field(s)`} icon={<ListChecks className="h-5 w-5" />} actions={<Button variant="ghost" onClick={() => setFile(null)}>Choose another</Button>}>
       <div className="grid gap-5 xl:grid-cols-[1fr_340px]">
-        <Card className="space-y-4">
+        <Card className="min-w-0 space-y-4">
           <div className="grid gap-3 md:grid-cols-3">
             <Field label="Type">
               <Segmented id="field-type" label="Field type" value={draft.type} onChange={(v) => setDraft((d) => ({ ...d, type: v }))} options={[
@@ -121,10 +125,12 @@ export default function Forms() {
               </Field>
             ))}
           </div>
-          <p className="text-xs text-muted">Click the preview to set the top-left corner. Fields are added on save.</p>
+          <p className="text-xs text-muted">Tap the preview to set the top-left corner. Fields are added on save.</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={addPending}>Add field to list</Button>
-            <Button variant="primary" onClick={() => run('create')} disabled={pending.length === 0}>Save with {pending.length} new field{pending.length === 1 ? '' : 's'}</Button>
+            <Button variant="primary" onClick={() => run('create')} disabled={pending.length === 0}>
+              {pending.length === 0 ? 'Save with new fields' : `Save with ${pending.length} new field${pending.length === 1 ? '' : 's'}`}
+            </Button>
             <Button variant="ghost" onClick={() => run('flatten')} disabled={!fields || fields.length === 0}>Flatten existing form</Button>
           </div>
           {pending.length > 0 && (
@@ -140,15 +146,24 @@ export default function Forms() {
           <InlineJob jobId={jobId} />
         </Card>
 
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3">
           <Card className="space-y-2">
             <div className="text-sm font-semibold">Preview · page {draft.page + 1}</div>
-            <div className="relative mx-auto cursor-crosshair overflow-hidden rounded-xl shadow" style={{ width: PREVIEW_W, height: PREVIEW_H }} onClick={onPreviewClick} role="presentation">
-              <PdfCanvas doc={file.doc} pageNo={Math.min(file.doc.numPages, draft.page + 1)} width={PREVIEW_W} height={PREVIEW_H} />
-              {pending.filter((p) => p.page === draft.page).map((p, i) => (
-                <div key={i} className="pointer-events-none absolute border-2 border-accent bg-accent/10" style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, width: `${p.w * 100}%`, height: `${p.h * 100}%` }} />
-              ))}
-              <div className="pointer-events-none absolute border-2 border-dashed border-accent" style={{ left: `${draft.x}%`, top: `${draft.y}%`, width: `${draft.w}%`, height: `${draft.h}%` }} />
+            <div ref={previewRef} className="mx-auto w-full" style={{ maxWidth: PREVIEW_W }}>
+              {previewW > 0 && (
+                <div
+                  className="relative cursor-crosshair overflow-hidden rounded-xl shadow"
+                  style={{ height: previewW * PREVIEW_RATIO }}
+                  onClick={onPreviewClick}
+                  role="presentation"
+                >
+                  <PdfCanvas doc={file.doc} pageNo={Math.min(file.doc.numPages, draft.page + 1)} width={previewW} height={previewW * PREVIEW_RATIO} />
+                  {pending.filter((p) => p.page === draft.page).map((p, i) => (
+                    <div key={i} className="pointer-events-none absolute border-2 border-accent bg-accent/10" style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, width: `${p.w * 100}%`, height: `${p.h * 100}%` }} />
+                  ))}
+                  <div className="pointer-events-none absolute border-2 border-dashed border-accent" style={{ left: `${draft.x}%`, top: `${draft.y}%`, width: `${draft.w}%`, height: `${draft.h}%` }} />
+                </div>
+              )}
             </div>
           </Card>
           <Card className="space-y-2">

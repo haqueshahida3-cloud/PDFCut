@@ -6,7 +6,8 @@ import { Button, Card, Dropzone, Field, Input, Segmented, Slider, Toggle } from 
 import { InlineJob, Page, loadPdfFile, outName } from '../components/Page';
 import { PdfCanvas } from '../components/PdfView';
 import type { PdfDoc } from '../lib/pdfjs';
-import { downloadBlob, errMessage } from '../lib/util';
+import { errMessage } from '../lib/util';
+import { saveOutput } from '../lib/output';
 import { toast } from '../store/app';
 import { enqueue } from '../store/jobs';
 
@@ -120,7 +121,7 @@ export default function Stamp() {
     setJobId(j.id);
     j.promise
       .then((out) => {
-        downloadBlob(out, outName(name, '-stamped'));
+        void saveOutput(out, outName(name, '-stamped'));
         toast({ kind: 'success', title: 'Stamped PDF saved', message: outName(name, '-stamped') });
       })
       .catch((e: unknown) => {

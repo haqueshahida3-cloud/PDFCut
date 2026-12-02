@@ -14,7 +14,11 @@ import {
   type ReactNode,
   type SelectHTMLAttributes,
 } from 'react';
+import { useTranslation } from 'react-i18next';
 import { dismissToast, useApp, type Toast } from '../store/app';
+import { pushBackHandler } from '../lib/back';
+import { useIsPhone } from '../lib/media';
+import { isTouch } from '../lib/platform';
 import { cn } from '../utils/cn';
 
 export function Button({
@@ -142,15 +146,17 @@ export function Segmented<T extends string>({
   onChange,
   label,
   id,
+  className,
 }: {
   value: T;
   options: Array<{ value: T; label: ReactNode }>;
   onChange: (v: T) => void;
   label: string;
   id: string;
+  className?: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-line/50 p-1">
+    <div role="radiogroup" aria-label={label} className={cn('inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-line/50 p-1', className)}>
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -241,7 +247,15 @@ export function Modal({
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // The Android back button closes the dialog instead of leaving the screen.
+    const removeBack = pushBackHandler(() => {
+      onClose();
+      return true;
+    });
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      removeBack();
+    };
   }, [open, onClose]);
   return (
     <AnimatePresence>
@@ -249,6 +263,7 @@ export function Modal({
         <motion.div
           key="modal"
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ paddingTop: 'calc(1rem + var(--inset-top))', paddingBottom: 'calc(1rem + var(--inset-bottom))' }}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -271,7 +286,7 @@ export function Modal({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="max-h-[70vh] overflow-auto pr-1">{children}</div>
+            <div className="max-h-[70vh] overflow-auto overscroll-contain pr-1">{children}</div>
             {footer && <div className="mt-4 flex flex-wrap justify-end gap-2">{footer}</div>}
           </motion.div>
         </motion.div>
@@ -297,16 +312,19 @@ export function Dropzone({
   compact?: boolean;
   icon?: ReactNode;
 }) {
+  const { t } = useTranslation();
   const [over, setOver] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const handle = (list: FileList | null): void => {
     if (list && list.length > 0) onFiles(Array.from(list));
   };
+  // On a touch screen there is nothing to drop, so the shared prompt is reworded.
+  const shownTitle = isTouch() && title === t('common.drop_hint') ? t('common.tap_hint') : title;
   return (
     <div
       role="button"
       tabIndex={0}
-      aria-label={title}
+      aria-label={shownTitle}
       onClick={() => inputRef.current?.click()}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -334,7 +352,7 @@ export function Dropzone({
         <div className="grid h-14 w-14 place-items-center rounded-2xl bg-accent-soft text-accent">
           {icon ?? <Upload className="h-7 w-7" aria-hidden="true" />}
         </div>
-        <div className="font-medium">{title}</div>
+        <div className="font-medium">{shownTitle}</div>
         {hint && <div className="max-w-md text-sm text-muted">{hint}</div>}
       </motion.div>
       <input
@@ -378,17 +396,29 @@ function ToastItem({ t }: { t: Toast }) {
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 8 }}
-      className="glass pointer-events-auto flex min-w-[260px] max-w-md items-center gap-3 rounded-card px-4 py-3 shadow-xl"
+      className="glass pointer-events-auto flex w-full min-w-[260px] max-w-md items-center gap-2 rounded-card px-4 py-3 shadow-xl"
     >
       <Icon className={cn('h-5 w-5 shrink-0', tone)} aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <div className="text-sm font-medium">{t.title}</div>
         {t.message && <div className="truncate text-xs text-muted">{t.message}</div>}
       </div>
+      {t.secondaryActionLabel && t.onSecondaryAction && (
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm shrink-0 font-semibold text-muted"
+          onClick={() => {
+            t.onSecondaryAction?.();
+            dismissToast(t.id);
+          }}
+        >
+          {t.secondaryActionLabel}
+        </button>
+      )}
       {t.actionLabel && t.onAction && (
         <button
           type="button"
-          className="btn btn-ghost btn-sm font-semibold text-accent"
+          className="btn btn-ghost btn-sm shrink-0 font-semibold text-accent"
           onClick={() => {
             t.onAction?.();
             dismissToast(t.id);
@@ -406,8 +436,19 @@ function ToastItem({ t }: { t: Toast }) {
 
 export function ToastHost() {
   const toasts = useApp((s) => s.toasts);
+  const phone = useIsPhone();
   return (
-    <div className="pointer-events-none fixed bottom-4 left-1/2 z-[60] flex -translate-x-1/2 flex-col items-center gap-2 rtl:translate-x-1/2" aria-live="polite">
+    <div
+      className="pointer-events-none fixed bottom-4 left-1/2 z-[60] flex w-full max-w-md -translate-x-1/2 flex-col items-center gap-2 px-4 rtl:translate-x-1/2"
+      // On phones toasts sit above the background-task pill or expanded sheet; on desktop the dock
+      // is in the corner, so capping at 4.5rem keeps toasts near the bottom edge.
+      style={{
+        bottom: phone
+          ? 'calc(1rem + var(--inset-bottom) + var(--dock-h, 0px))'
+          : 'calc(1rem + var(--inset-bottom) + min(var(--dock-h, 0px), 4.5rem))',
+      }}
+      aria-live="polite"
+    >
       <AnimatePresence initial={false}>
         {toasts.map((t) => (
           <ToastItem key={t.id} t={t} />

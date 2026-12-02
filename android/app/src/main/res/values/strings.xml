@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">PDFCut</string>
+    <string name="title_activity_main">PDFCut</string>
+    <string name="package_name">app.pdfcut.android</string>
+    <string name="custom_url_scheme">app.pdfcut.android</string>
+    <string name="incoming_not_pdf">PDFCut opens PDF files only</string>
+    <string name="incoming_failed">PDFCut could not read the shared file</string>
+</resources>

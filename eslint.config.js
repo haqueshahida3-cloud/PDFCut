@@ -9,7 +9,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist', 'dist-electron', 'release', 'build', 'public', 'node_modules', 'test-results', 'playwright-report', '**/*.cjs'],
+    ignores: ['dist', 'dist-electron', 'release', 'build', 'public', 'node_modules', 'test-results', 'playwright-report', '**/*.cjs', 'android', 'site'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

@@ -7,7 +7,9 @@ import { InlineJob, Page, loadPdfFile, outName } from '../components/Page';
 import { readAttachments, readInfo, type PdfDoc } from '../lib/pdfjs';
 import { sampleTextAndBookmarks } from '../lib/analyzer';
 import { evaluateAccessibility, type A11yCheck, type StructureFacts } from '../lib/pdf/a11y';
-import { downloadBlob, errMessage } from '../lib/util';
+import { errMessage } from '../lib/util';
+import { saveOutput } from '../lib/output';
+import { isAndroid } from '../lib/platform';
 import { toast } from '../store/app';
 import { enqueue, type JobCtx } from '../store/jobs';
 
@@ -33,7 +35,7 @@ function AccessibilityCard({ file }: { file: { bytes: Uint8Array; doc: PdfDoc | 
     const doc = file.doc;
     if (!doc) return;
     setBusy(true);
-    const job = enqueue('Accessibility check', (ctx) => ctx.work<StructureFacts>('a11y.structure', { bytes: file.bytes }));
+    const job = enqueue('Accessibility check', (ctx) => ctx.work<StructureFacts>('a11y.structure', { bytes: file.bytes }), { quiet: true });
     job.promise
       .then(async (facts) => {
         const sample = await sampleTextAndBookmarks(doc);
@@ -134,7 +136,7 @@ export default function Security() {
     setJobId(j.id);
     j.promise
       .then((out) => {
-        downloadBlob(out, outName(name, suffix));
+        void saveOutput(out, outName(name, suffix));
         toast({ kind: 'success', title: `${title} finished`, message: outName(name, suffix) });
       })
       .catch((e: unknown) => {
@@ -167,7 +169,7 @@ export default function Security() {
   return (
     <Page
       title="Security"
-      desc={`${file.name} · everything runs on this computer`}
+      desc={`${file.name} · everything runs on this ${isAndroid() ? 'device' : 'computer'}`}
       icon={<ShieldCheck className="h-5 w-5" />}
       actions={
         <Button variant="ghost" onClick={() => setFile(null)}>

@@ -3,6 +3,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { kvDel, kvGet, kvSet, uid } from '../lib/util';
+import { isAndroid } from '../lib/platform';
 
 export type WorkflowStep =
   | { kind: 'lossless' }
@@ -42,6 +43,8 @@ export interface Toast {
   message?: string;
   actionLabel?: string;
   onAction?: () => void;
+  secondaryActionLabel?: string;
+  onSecondaryAction?: () => void;
   duration: number;
 }
 
@@ -55,6 +58,8 @@ interface AppState {
   toasts: Toast[];
   paletteOpen: boolean;
   shortcutsOpen: boolean;
+  /** Phone layout: whether the navigation drawer is open. */
+  navOpen: boolean;
   pending: File[];
   /** Tool that should receive the pending files (viewer, split, merge, compress). */
   pendingTool: string;
@@ -62,6 +67,11 @@ interface AppState {
 
 /** Files above this size are listed in Recent but are not copied into IndexedDB, so they cannot be reopened. */
 export const MAX_STORED_BYTES = 150 * 1024 * 1024;
+
+/** Phones get a smaller cap so the app's storage stays modest. */
+export function maxStoredBytes(): number {
+  return isAndroid() ? 64 * 1024 * 1024 : MAX_STORED_BYTES;
+}
 
 export const useApp = create<AppState>()(
   persist(
@@ -75,6 +85,7 @@ export const useApp = create<AppState>()(
       toasts: [],
       paletteOpen: false,
       shortcutsOpen: false,
+      navOpen: false,
       pending: [],
       pendingTool: 'viewer',
     }),
@@ -92,7 +103,7 @@ export const useApp = create<AppState>()(
 );
 
 export function navigate(route: string): void {
-  useApp.setState({ route, paletteOpen: false });
+  useApp.setState({ route, paletteOpen: false, navOpen: false });
 }
 
 export function toast(t: Omit<Toast, 'id' | 'duration'> & { duration?: number }): string {
@@ -107,7 +118,10 @@ export function dismissToast(id: string): void {
 }
 
 export function setPending(files: File[], tool = 'viewer'): void {
-  useApp.setState({ pending: files, pendingTool: tool });
+  useApp.setState((s) => ({
+    pending: s.pendingTool === tool && s.pending.length > 0 ? [...s.pending, ...files] : files,
+    pendingTool: tool,
+  }));
 }
 
 /** Returns pending files only for the tool they were meant for, and clears them. */
@@ -127,7 +141,7 @@ export function togglePin(id: string): void {
 /** Remembers a file: metadata in localStorage, bytes in IndexedDB when under the size cap. Keeps 30 entries. */
 export async function addRecent(name: string, size: number, pages: number, bytes: Uint8Array): Promise<string> {
   const id = uid();
-  const stored = bytes.length <= MAX_STORED_BYTES;
+  const stored = bytes.length <= maxStoredBytes();
   if (stored) {
     try {
       await kvSet(`file:${id}`, bytes);

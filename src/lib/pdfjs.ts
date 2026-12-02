@@ -39,12 +39,24 @@ function workerForThisContext(): pdfjs.PDFWorker | undefined {
 }
 
 export function openPdf(bytes: Uint8Array, password?: string): Promise<PdfDoc> {
+  // Offline copies of the CJK character maps, the standard 14 fonts and the JPX / JBIG2 decoders
+  // (see scripts/prepare-assets.mjs). Without them pdf.js silently drops CJK text that uses a
+  // predefined character map and cannot decode JPEG 2000 or JBIG2 scans.
+  const assets = new URL(`${import.meta.env.BASE_URL}pdfjs/`, globalThis.location.origin).href;
   // pdf.js may transfer the buffer it receives, so always hand it a copy.
   return pdfjsLib().getDocument({
     data: bytes.slice(),
     password,
     isEvalSupported: false,
     useSystemFonts: true,
+    cMapUrl: `${assets}cmaps/`,
+    cMapPacked: true,
+    standardFontDataUrl: `${assets}standard_fonts/`,
+    wasmUrl: `${assets}wasm/`,
+    // pdf.js 5.6 works out this option itself by reading document.baseURI once all three asset
+    // URLs are set, which throws inside a worker. Decide it here instead: a page lets its parser
+    // worker fetch the assets; inside a worker this thread fetches them.
+    useWorkerFetch: typeof window !== 'undefined',
     worker: workerForThisContext(),
   }).promise;
 }

@@ -1,17 +1,21 @@
 // OCR with Tesseract (WebAssembly, runs locally). Produces plain text and a searchable PDF
-// (scanned image with an invisible, selectable text layer). Engine files ship in /ocr;
-// language data is fetched once from the Tesseract CDN unless you host it yourself.
-import { ScanText } from 'lucide-react';
+// (scanned image with an invisible, selectable text layer). Engine files ship in /ocr.
+// Language models that are installed (see scripts/prepare-assets.mjs) are used offline; any other
+// language is downloaded once from the Tesseract CDN and then cached by the browser.
+import { Download, ScanText } from 'lucide-react';
 import { createWorker } from 'tesseract.js';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Card, Dropzone, Field, Toggle } from '../components/ui';
 import { InlineJob, Page, outName, readFileBytes } from '../components/Page';
 import { openPdf, type PdfPage } from '../lib/pdfjs';
-import { downloadBlob, errMessage } from '../lib/util';
+import { errMessage } from '../lib/util';
+import { saveOutput } from '../lib/output';
 import type { OcrPage, OcrWord } from '../lib/pdf/ops';
 import { toast } from '../store/app';
 import { enqueue, type JobCtx } from '../store/jobs';
+import { cn } from '../utils/cn';
 
+// Keep in sync with ALL_OCR_LANGS in scripts/prepare-assets.mjs.
 const LANGUAGES: Array<[string, string]> = [
   ['eng', 'English'],
   ['spa', 'Español'],
@@ -37,6 +41,8 @@ const LANGUAGES: Array<[string, string]> = [
   ['tur', 'Türkçe'],
   ['pol', 'Polski'],
 ];
+
+const NAMES: Record<string, string> = Object.fromEntries(LANGUAGES);
 
 const SCALE = 2;
 const DPI = 150;
@@ -104,6 +110,21 @@ export default function Ocr() {
   const [enhance, setEnhance] = useState(true);
   const [jobId, setJobId] = useState<string | null>(null);
   const [result, setResult] = useState<OcrResult | null>(null);
+  // Models that ship with the app. Written by scripts/prepare-assets.mjs; English until it loads.
+  const [installed, setInstalled] = useState<string[]>(['eng']);
+
+  useEffect(() => {
+    let alive = true;
+    void fetch(`${import.meta.env.BASE_URL}ocr/lang/index.json`)
+      .then((r) => (r.ok ? (r.json() as Promise<{ languages?: string[] }>) : null))
+      .then((data) => {
+        if (alive && data?.languages?.length) setInstalled(data.languages);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const toggleLang = (code: string): void => {
     setLangs((prev) => {
@@ -117,13 +138,18 @@ export default function Ocr() {
     const f = file;
     const lang = langs.join('+');
     const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+    // Installed models are read from the app; the rest come from the Tesseract CDN (once, then cached).
+    const missing = langs.filter((c) => !installed.includes(c));
+    const offline = missing.length === 0;
+    const missingNames = missing.map((c) => NAMES[c] ?? c).join(', ');
     const j = enqueue(`OCR ${f.name}`, async (job: JobCtx) => {
       const base = import.meta.env.BASE_URL;
       let current = 0;
+      if (!offline) job.report(0, `Downloading ${missingNames}…`);
       const worker = await createWorker(lang, 1, {
         workerPath: `${base}ocr/worker.min.js`,
-        langPath: `${base}ocr/lang`,
         corePath: `${base}ocr/`,
+        ...(offline ? { langPath: `${base}ocr/lang` } : {}),
         logger: (m: { status: string; progress: number }) => {
           job.report(current, `${m.status} ${Math.round(m.progress * 100)}%`);
         },
@@ -170,7 +196,16 @@ export default function Ocr() {
         toast({ kind: 'success', title: 'OCR complete', message: `${r.text.length.toLocaleString()} characters recognized` });
       })
       .catch((e: unknown) => {
-        if (!isAbort(e)) toast({ kind: 'error', title: 'OCR failed', message: errMessage(e) });
+        if (isAbort(e)) return;
+        const message = errMessage(e);
+        const downloadFailed = !offline && /network|fetch|load failed/i.test(message);
+        toast({
+          kind: 'error',
+          title: 'OCR failed',
+          message: downloadFailed
+            ? `Could not download the ${missingNames} language model. Connect to the internet once, or choose an installed language.`
+            : message,
+        });
       });
   };
 
@@ -200,19 +235,31 @@ export default function Ocr() {
             </Button>
           </div>
         )}
-        <Field label="Languages" hint="Select one or more. Combining languages slightly slows recognition.">
+        <Field
+          label="Languages"
+          hint={
+            installed.length < LANGUAGES.length
+              ? 'Select one or more. Combining languages slightly slows recognition. Languages marked with a download arrow are fetched once from the Tesseract CDN.'
+              : 'Select one or more. Combining languages slightly slows recognition.'
+          }
+        >
           <div className="flex flex-wrap gap-1.5">
-            {LANGUAGES.map(([code, name]) => (
-              <button
-                key={code}
-                type="button"
-                aria-pressed={langs.includes(code)}
-                onClick={() => toggleLang(code)}
-                className={`btn btn-sm ${langs.includes(code) ? 'btn-primary' : 'btn-secondary'}`}
-              >
-                {name}
-              </button>
-            ))}
+            {LANGUAGES.map(([code, name]) => {
+              const local = installed.includes(code);
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  aria-pressed={langs.includes(code)}
+                  onClick={() => toggleLang(code)}
+                  title={local ? undefined : 'Downloaded on first use (needs the internet once)'}
+                  className={cn('btn btn-sm', langs.includes(code) ? 'btn-primary' : 'btn-secondary', !local && 'border border-dashed border-muted/50')}
+                >
+                  {name}
+                  {!local && <Download className="h-3 w-3 opacity-60" aria-hidden="true" />}
+                </button>
+              );
+            })}
           </div>
         </Field>
         <div className="flex flex-wrap items-center gap-4">
@@ -228,10 +275,10 @@ export default function Ocr() {
       {result && (
         <Card className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={() => downloadBlob(result.pdf, outName(file?.name ?? 'scan', '-searchable'), 'application/pdf')}>
+            <Button onClick={() => void saveOutput(result.pdf, outName(file?.name ?? 'scan', '-searchable'), 'application/pdf')}>
               Download searchable PDF
             </Button>
-            <Button variant="ghost" onClick={() => downloadBlob(result.text, outName(file?.name ?? 'scan', '', 'txt'), 'text/plain;charset=utf-8')}>
+            <Button variant="ghost" onClick={() => void saveOutput(result.text, outName(file?.name ?? 'scan', '', 'txt'), 'text/plain;charset=utf-8')}>
               Download text
             </Button>
           </div>

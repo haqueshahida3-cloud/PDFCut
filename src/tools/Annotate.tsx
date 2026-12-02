@@ -9,7 +9,9 @@ import { InlineJob, Page, loadPdfFile, outName } from '../components/Page';
 import { pageText, type PdfDoc } from '../lib/pdfjs';
 import type { AnnotIn } from '../lib/pdf/ops';
 import type { NormBox } from '../lib/pdf/raster-core';
-import { downloadBlob, errMessage, uid } from '../lib/util';
+import { errMessage, uid } from '../lib/util';
+import { useMeasuredWidth } from '../lib/media';
+import { saveOutput } from '../lib/output';
 import { toast } from '../store/app';
 import { enqueue } from '../store/jobs';
 import { cn } from '../utils/cn';
@@ -156,9 +158,9 @@ export default function Annotate() {
   const [patterns, setPatterns] = useState<string[]>(['email', 'phone']);
   const [customRe, setCustomRe] = useState('');
   const [jobId, setJobId] = useState<string | null>(null);
-  const [width, setWidth] = useState(780);
+  // The page is drawn at the width of the column it sits in, so it always fits the screen it is on.
+  const [measureRef, measured] = useMeasuredWidth();
   const overlayRef = useRef<HTMLDivElement>(null);
-  const wrapRef = useRef<HTMLDivElement>(null);
   const annots = hist.present;
   const pageAnnots = annots.filter((a) => a.page === page);
 
@@ -183,14 +185,6 @@ export default function Annotate() {
       window.removeEventListener('pdfcut:redo', onRedo);
     };
   }, [undo, redo]);
-
-  useEffect(() => {
-    const el = wrapRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.max(260, Math.min(860, e.contentRect.width))));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
 
   useEffect(() => {
     if (!file) return;
@@ -354,7 +348,7 @@ export default function Annotate() {
     setJobId(j.id);
     j.promise
       .then(async ({ out, needles, manual }) => {
-        downloadBlob(out, outName(name, '-annotated'));
+        void saveOutput(out, outName(name, '-annotated'));
         if (needles.length === 0) {
           toast({ kind: 'success', title: 'Saved as a new file', message: outName(name, '-annotated') });
           return;
@@ -388,6 +382,7 @@ export default function Annotate() {
   };
 
   const drawn = draft && tool !== 'sign' ? { x: Math.min(draft.x0, draft.x1), y: Math.min(draft.y0, draft.y1), w: Math.abs(draft.x1 - draft.x0), h: Math.abs(draft.y1 - draft.y0) } : null;
+  const width = Math.min(860, measured);
   const pageHeight = width * ratio;
 
   return (
@@ -410,7 +405,7 @@ export default function Annotate() {
       }
     >
       <div className="grid gap-5 xl:grid-cols-[1fr_300px]">
-        <div ref={wrapRef} className="min-w-0 space-y-3">
+        <div className="min-w-0 space-y-3">
           <Card className="flex flex-wrap items-center gap-2 py-2">
             <Button size="sm" variant="ghost" aria-label="Previous page" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0} icon={<ChevronLeft className="h-4 w-4" />} />
             <span className="text-sm tabular-nums">
@@ -430,24 +425,26 @@ export default function Annotate() {
               />
             ))}
           </Card>
-          <div className="glass overflow-auto rounded-card p-4">
-            <div className="relative mx-auto touch-none select-none" style={{ width, height: pageHeight }}>
-              <PdfCanvas doc={file.doc} pageNo={page + 1} width={width} height={pageHeight} />
-              {pageAnnots.map((a) =>
-                a.type === 'ink' ? (
-                  ink(a)
-                ) : a.type === 'image' && a.sig ? (
-                  <img key={a.id} src={a.sig.url} alt="Signature" className="pointer-events-none absolute" style={{ left: `${a.x * 100}%`, top: `${a.y * 100}%`, width: `${a.w * 100}%`, height: `${a.h * 100}%` }} />
-                ) : (
-                  <div
-                    key={a.id}
-                    className={cn(
-                      'pointer-events-none absolute flex items-start overflow-hidden text-xs',
-                      a.type === 'highlight' && 'mix-blend-multiply',
-                      a.type === 'rect' && 'border-2',
-                      a.type === 'redact' && 'border border-dashed border-red-500 bg-black/80',
-                      a.type === 'note' && 'rounded-sm bg-yellow-200 p-1 shadow',
-                      a.type === 'text' && 'font-semibold',
+          <div className="glass overflow-auto rounded-card p-2 sm:p-4">
+            <div ref={measureRef} className="mx-auto w-full max-w-[860px]">
+            {width > 0 && (
+              <div className="relative mx-auto touch-none select-none" style={{ width, height: pageHeight }}>
+                <PdfCanvas doc={file.doc} pageNo={page + 1} width={width} height={pageHeight} />
+                {pageAnnots.map((a) =>
+                  a.type === 'ink' ? (
+                    ink(a)
+                  ) : a.type === 'image' && a.sig ? (
+                    <img key={a.id} src={a.sig.url} alt="Signature" className="pointer-events-none absolute" style={{ left: `${a.x * 100}%`, top: `${a.y * 100}%`, width: `${a.w * 100}%`, height: `${a.h * 100}%` }} />
+                  ) : (
+                    <div
+                      key={a.id}
+                      className={cn(
+                        'pointer-events-none absolute flex items-start overflow-hidden text-xs',
+                        a.type === 'highlight' && 'mix-blend-multiply',
+                        a.type === 'rect' && 'border-2',
+                        a.type === 'redact' && 'border border-dashed border-red-500 bg-black/80',
+                        a.type === 'note' && 'rounded-sm bg-yellow-200 p-1 shadow',
+                        a.type === 'text' && 'font-semibold',
                     )}
                     style={{
                       left: `${a.x * 100}%`,
@@ -485,14 +482,16 @@ export default function Annotate() {
                 aria-label="Annotation canvas"
               />
             </div>
+            )}
+            </div>
           </div>
           <p className="text-xs text-muted">
-            Drag to draw boxes. Click to place a text or note. Redaction burns the boxes into the page pixels. Find-and-redact matches are checked against the text layer after saving; manual boxes are not text-checked.
+            Drag to draw boxes. Tap or click to place a text or note. Redaction burns the boxes into the page pixels. Find-and-redact matches are checked against the text layer after saving; manual boxes are not text-checked.
           </p>
           <InlineJob jobId={jobId} />
         </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <Card className="space-y-3">
             <div className="text-sm font-semibold">Tool</div>
             <div className="grid grid-cols-2 gap-2">

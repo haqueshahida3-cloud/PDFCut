@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Dropzone, Field, Input, Select } from '../components/ui';
 import { InlineJob, Page, outName, readFileBytes, zipFiles } from '../components/Page';
 
-import { downloadBlob, errMessage, uid } from '../lib/util';
+import { errMessage, uid } from '../lib/util';
+import { saveOutput } from '../lib/output';
+import { isAndroid } from '../lib/platform';
 import { deleteWorkflow, saveWorkflow, toast, useApp, type Workflow, type WorkflowStep } from '../store/app';
 import { enqueue, type JobCtx } from '../store/jobs';
 
@@ -143,7 +145,7 @@ function BatchSection({ workflows }: { workflows: Workflow[] }) {
     j.promise
       .then(async ({ outputs, errors }) => {
         const zip = await zipFiles(outputs);
-        downloadBlob(zip, 'batch-output.zip', 'application/zip');
+        void saveOutput(zip, 'batch-output.zip', 'application/zip');
         if (errors.length === 0) toast({ kind: 'success', title: 'Batch finished', message: `${outputs.length - 1} files processed` });
         else toast({ kind: 'error', title: `${errors.length} file(s) failed`, message: 'See report.txt in the ZIP.' });
       })
@@ -236,7 +238,7 @@ function WorkflowSection({ workflows }: { workflows: Workflow[] }) {
     setJobId(j.id);
     j.promise
       .then((out) => {
-        downloadBlob(out, outName(f.name, `-${wf.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`));
+        void saveOutput(out, outName(f.name, `-${wf.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`));
         toast({ kind: 'success', title: 'Workflow finished' });
       })
       .catch((e: unknown) => {
@@ -442,7 +444,11 @@ function WatchSection({ workflows }: { workflows: Workflow[] }) {
         Watch folder
       </div>
       {!supported ? (
-        <p className="text-sm text-muted">Watch folder needs a Chromium-based browser (File System Access API). Batch processing works everywhere.</p>
+        <p className="text-sm text-muted">
+          {isAndroid()
+            ? 'Watch folder is only available in the desktop app. Use Batch above to process several files at once.'
+            : 'Watch folder needs a Chromium-based browser (File System Access API). Batch processing works everywhere.'}
+        </p>
       ) : (
         <>
           <p className="text-sm text-muted">Every new PDF that appears in the folder is processed with the chosen workflow and saved next to it as “-processed”.</p>

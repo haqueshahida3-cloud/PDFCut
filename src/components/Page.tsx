@@ -4,7 +4,7 @@ import JSZip from 'jszip';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FixedSizeGrid, type GridChildComponentProps } from 'react-window';
 import { openPdf, type PdfDoc } from '../lib/pdfjs';
-import { blobOf, formatBytes, stripExt } from '../lib/util';
+import { formatBytes, stripExt } from '../lib/util';
 import { cancelJob, pauseJob, resumeJob, useJobs } from '../store/jobs';
 import { useSettings } from '../store/settings';
 import { Button, ProgressBar } from './ui';
@@ -23,16 +23,18 @@ export function Page({
   children: ReactNode;
 }) {
   return (
-    <div className="flex h-full flex-col overflow-hidden">
-      <header className="flex flex-wrap items-center gap-3 px-6 pb-3 pt-5">
+    <div className="relative flex h-full flex-col overflow-hidden">
+      {/* The title block asks for a sensible width before it shrinks, so wide action groups (undo /
+          redo / save) drop to their own row on phones instead of squeezing the title into nothing. */}
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
         <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">{icon}</div>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-xl font-semibold tracking-tight">{title}</h1>
-          {desc && <p className="truncate text-sm text-muted">{desc}</p>}
+        <div className="min-w-0 flex-1 basis-36">
+          <h1 className="break-words text-lg font-semibold leading-tight tracking-tight sm:text-xl">{title}</h1>
+          {desc && <p className="line-clamp-2 text-sm text-muted">{desc}</p>}
         </div>
-        {actions}
+        {actions && <div className="flex max-w-full flex-wrap items-center gap-1">{actions}</div>}
       </header>
-      <div className="min-h-0 flex-1 space-y-5 overflow-auto px-6 pb-8">{children}</div>
+      <div className="dock-pad min-h-0 flex-1 space-y-4 overflow-auto px-4 sm:space-y-5 sm:px-6">{children}</div>
     </div>
   );
 }
@@ -106,30 +108,6 @@ export async function zipFiles(files: Array<{ name: string; data: Uint8Array | s
   const zip = new JSZip();
   for (const f of files) zip.file(f.name, f.data);
   return zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
-}
-
-/** Prints a PDF through a hidden iframe so the browser's print dialog handles it. */
-export function printPdf(bytes: Uint8Array): void {
-  const url = URL.createObjectURL(blobOf(bytes, 'application/pdf'));
-  const frame = document.createElement('iframe');
-  frame.style.position = 'fixed';
-  frame.style.width = '0';
-  frame.style.height = '0';
-  frame.style.border = '0';
-  frame.src = url;
-  frame.onload = () => {
-    try {
-      frame.contentWindow?.focus();
-      frame.contentWindow?.print();
-    } catch {
-      window.open(url, '_blank');
-    }
-    window.setTimeout(() => {
-      frame.remove();
-      URL.revokeObjectURL(url);
-    }, 60000);
-  };
-  document.body.appendChild(frame);
 }
 
 interface GridData {

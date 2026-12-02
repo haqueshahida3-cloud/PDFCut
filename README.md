@@ -2,7 +2,7 @@
 
 A free, private, offline PDF toolkit. Your files never leave your computer: no accounts, no uploads, no ads, no watermarks, no telemetry.
 
-PDFCut is an Electron desktop app (React, Vite, Tailwind CSS, Zustand, Framer Motion) with PDF engines that run locally: pdf-lib, pdf.js, qpdf (WebAssembly), Tesseract (OCR). Heavy work runs in Web Workers so the interface stays responsive.
+PDFCut is an Electron desktop app (React, Vite, Tailwind CSS, Zustand, Framer Motion) with PDF engines that run locally: pdf-lib, pdf.js, qpdf (WebAssembly), Tesseract (OCR). Heavy work runs in Web Workers so the interface stays responsive. The same interface runs in the browser and, wrapped with Capacitor, on Android (see [Android](#android)).
 
 ---
 
@@ -67,6 +67,42 @@ chmod +x PDFCut-1.0.0.AppImage
 
 On Ubuntu 24.04 you may need FUSE once: `sudo apt install libfuse2t64`.
 The AppImage contains the app itself. The command-line features that call `qpdf`, `tesseract` or `pdftoppm` also need those tools installed on the system (`sudo apt install qpdf tesseract-ocr tesseract-ocr-eng poppler-utils`).
+
+---
+
+## Android
+
+The same app runs on Android 8.0 and newer (API 26) inside a Capacitor 9 wrapper. All PDF work still happens on the device; nothing is uploaded.
+
+What the wrapper adds:
+
+- **Open with PDFCut / Share to PDFCut**: PDFCut appears in the Android "Open with" and share sheets for PDF files and opens the file in the viewer.
+- **Saving**: results go to `Documents/PDFCut`. The message after a save offers **Share** (system share sheet) and **Save as…** (system file picker). On Android 9 and older the picker is always used.
+- **Print**: the system print service, which can also save to PDF.
+- **Back button**: closes the open panel or dialog, goes to the home screen, and leaves the app on a second press.
+- **Phone layout**: a drawer instead of the sidebar, a background-task pill that expands into a sheet, and a viewer with one page at a time and an overlay side panel.
+- **Offline OCR in 23 languages**: the Android build bundles every Tesseract model; the desktop and web builds bundle English and download other languages on first use.
+
+### Build the APK
+
+Requirements: Node.js 24 or newer (the Capacitor 9 CLI refuses older versions), JDK 21, the Android SDK (platform 37) and network access for Gradle.
+
+```bash
+npm install
+npm run build:android          # OCR models for 23 languages, web build, copy into android/
+cd android && ./gradlew assembleDebug
+# app/build/outputs/apk/debug/app-debug.apk
+```
+
+`npm run build:android` runs `npm run assets:android && vite build && cap sync android`. For an English-only build (the 22 extra models are about 37 MB) use `npm run build && npx cap sync android`. `npm run icons:android` re-renders the launcher icons from `public/icon.svg`.
+
+A release bundle (`.aab`) needs a signing key: add a `signingConfigs` block to `android/app/build.gradle` or sign the output with `apksigner`, then run `./gradlew bundleRelease`.
+
+### Before publishing
+
+- `app.pdfcut.android` is a placeholder. Change `appId` in `capacitor.config.ts`, `applicationId` and `namespace` in `android/app/build.gradle`, and the Java package under `android/app/src/main/java/`.
+- **No APK or AAB has been built yet.** The Android project has never been compiled with Gradle or run on a device: the Java plugin (`PdfcutNative`) was checked with a Java compiler against stand-in Android classes, not against the real SDK. `.github/workflows/build-android.yml` builds a debug APK on GitHub Actions; that workflow has not been run either.
+- Store requirements (Google Play, Samsung Galaxy Store): target API 33 or newer (this project targets 37), 64-bit and 16 KB page-size support, a signed AAB or APK, a 512×512 icon, 4–8 screenshots, and a privacy policy URL.
 
 ---
 

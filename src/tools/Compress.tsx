@@ -7,7 +7,8 @@ import { InlineJob, Page, loadPdfFile, outName } from '../components/Page';
 import { PdfCanvas } from '../components/PdfView';
 import type { CompressOpts } from '../lib/pdf/raster-core';
 import { openPdf, type PdfDoc } from '../lib/pdfjs';
-import { downloadBlob, errMessage, formatBytes, formatPercent } from '../lib/util';
+import { errMessage, formatBytes, formatPercent } from '../lib/util';
+import { saveOutput } from '../lib/output';
 import { takePending, toast } from '../store/app';
 import { enqueue } from '../store/jobs';
 import { setSettings, useSettings } from '../store/settings';
@@ -127,7 +128,7 @@ export default function Compress() {
         setResult(r);
         if (r.out.length < size) toast({ kind: 'success', title: 'Compressed', message: `${formatBytes(size)} → ${formatBytes(r.out.length)}` });
         else toast({ kind: 'info', title: 'No size reduction', message: 'The original was already efficient.' });
-        downloadBlob(r.out, outName(name, '-compressed'));
+        void saveOutput(r.out, outName(name, '-compressed'));
       })
       .catch((e: unknown) => {
         if (!isAbort(e)) toast({ kind: 'error', title: 'Compression failed', message: errMessage(e) });

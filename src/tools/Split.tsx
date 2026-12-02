@@ -6,7 +6,9 @@ import { Button, Card, Dropzone, Field, Input, Segmented, Toggle } from '../comp
 import { InlineJob, Page, ThumbGrid, loadPdfFile, outName, readFileBytes, zipFiles } from '../components/Page';
 import { PdfThumb } from '../components/PdfView';
 import { pageText, readOutline, renderPageTo, type OutlineItem, type PdfDoc, type PdfPage } from '../lib/pdfjs';
-import { errMessage, parseRangeParts, range, downloadBlob } from '../lib/util';
+import { errMessage, parseRangeParts, range } from '../lib/util';
+import { saveOutput } from '../lib/output';
+import { isAndroid } from '../lib/platform';
 import { takePending, toast } from '../store/app';
 import { enqueue, type JobCtx } from '../store/jobs';
 import { cn } from '../utils/cn';
@@ -189,12 +191,12 @@ export default function Split() {
     setJobId(j.id);
     j.promise
       .then(async (parts) => {
-        if (parts.length === 1) downloadBlob(parts[0], outName(name, '-split'));
+        if (parts.length === 1) void saveOutput(parts[0], outName(name, '-split'));
         else {
           const zip = await zipFiles(
             parts.map((b, i) => ({ name: outName(name, `-part-${String(i + 1).padStart(3, '0')}`), data: b })),
           );
-          downloadBlob(zip, outName(name, '-parts', 'zip'), 'application/zip');
+          void saveOutput(zip, outName(name, '-parts', 'zip'), 'application/zip');
         }
         toast({ kind: 'success', title: `Created ${parts.length} file${parts.length === 1 ? '' : 's'}` });
       })
@@ -221,7 +223,7 @@ export default function Split() {
           <Dropzone
             accept="application/pdf,.pdf"
             title="Drop a PDF to split"
-            hint="Your file is processed on this computer only."
+            hint={`Your file is processed on this ${isAndroid() ? 'device' : 'computer'} only.`}
             onFiles={(f) => void load(f)}
             icon={<Scissors className="h-7 w-7" />}
           />

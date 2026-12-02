@@ -6,7 +6,8 @@ import { Button, Card, Dropzone, Field, Input } from '../components/ui';
 import { Page } from '../components/Page';
 import { sha256Hex } from '../lib/hash';
 import { applyNamingRule } from '../lib/naming';
-import { downloadBlob, formatDate } from '../lib/util';
+import { formatDate } from '../lib/util';
+import { saveOutput } from '../lib/output';
 import { toast } from '../store/app';
 import { clearHistory, useHistory } from '../store/history';
 import { canRetry, retryJob } from '../store/jobs';
@@ -100,7 +101,7 @@ export default function Automation() {
         <div className="flex items-center justify-between gap-3">
           <div className="text-sm font-semibold">Operation history</div>
           <div className="flex gap-2">
-            <Button variant="ghost" size="sm" onClick={() => downloadBlob(JSON.stringify(entries, null, 2), 'pdfcut-history.json', 'application/json')} disabled={entries.length === 0} icon={<Copy className="h-4 w-4" />}>
+            <Button variant="ghost" size="sm" onClick={() => void saveOutput(JSON.stringify(entries, null, 2), 'pdfcut-history.json', 'application/json')} disabled={entries.length === 0} icon={<Copy className="h-4 w-4" />}>
               Export JSON
             </Button>
             <Button variant="ghost" size="sm" onClick={clearHistory} disabled={entries.length === 0}>

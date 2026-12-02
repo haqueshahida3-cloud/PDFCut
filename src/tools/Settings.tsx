@@ -7,8 +7,10 @@ import { Button, Card, Dropzone, Field, Input, Segmented, Select, Slider, Toggle
 import { Page } from '../components/Page';
 import { changeLanguage } from '../i18n';
 import { isDesktop } from '../lib/desktop';
+import { isAndroid } from '../lib/platform';
 import { LANGUAGES, RTL_CODES, resolveLanguage } from '../i18n/languages';
-import { errMessage, downloadBlob } from '../lib/util';
+import { errMessage } from '../lib/util';
+import { saveOutput } from '../lib/output';
 import { toast } from '../store/app';
 import { DEFAULT_SETTINGS, resetSettings, setSettings, useSettings, type CustomTheme, type Settings as SettingsShape } from '../store/settings';
 import { COLOR_THEMES, WALLPAPERS, parseThemeJson } from '../themes/themes';
@@ -82,7 +84,7 @@ export default function Settings() {
   const setCustom = (patch: Partial<CustomTheme>): void => setSettings({ custom: { ...s.custom, ...patch }, themeId: 'custom' });
 
   return (
-    <Page title={t('nav.settings')} desc="Everything stays on this computer. No accounts, no telemetry." icon={<SettingsIcon className="h-5 w-5" />}>
+    <Page title={t('nav.settings')} desc={`Everything stays on this ${isAndroid() ? 'device' : 'computer'}. No accounts, no telemetry.`} icon={<SettingsIcon className="h-5 w-5" />}>
       <div className="grid gap-5 xl:grid-cols-2">
         <Section title="Appearance">
           <Segmented
@@ -160,7 +162,7 @@ export default function Settings() {
                 size="sm"
                 onClick={() => {
                   const json = JSON.stringify({ name: s.custom.name, accent: s.custom.accent, bg: s.custom.bg, surface: s.custom.surface, text: s.custom.text }, null, 2);
-                  downloadBlob(json, `${s.custom.name.replace(/\W+/g, '-').toLowerCase() || 'theme'}.theme.json`, 'application/json');
+                  void saveOutput(json, `${s.custom.name.replace(/\W+/g, '-').toLowerCase() || 'theme'}.theme.json`, 'application/json');
                 }}
               >
                 Export theme JSON
@@ -342,7 +344,7 @@ export default function Settings() {
               onClick={() => {
                 const { wallpaperImage: _omit, ...rest } = useSettings.getState();
                 void _omit;
-                downloadBlob(JSON.stringify(rest, null, 2), 'pdfcut-settings.json', 'application/json');
+                void saveOutput(JSON.stringify(rest, null, 2), 'pdfcut-settings.json', 'application/json');
               }}
             >
               Export settings

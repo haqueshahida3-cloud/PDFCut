@@ -6,7 +6,8 @@ import { residualCounts, findTextBoxes, type MatchBoxes } from '../lib/analyzer'
 import { Button, Card, Dropzone, Field, Input, Toggle } from '../components/ui';
 import { InlineJob, Page, loadPdfFile, outName } from '../components/Page';
 import type { PdfDoc } from '../lib/pdfjs';
-import { downloadBlob, errMessage } from '../lib/util';
+import { errMessage } from '../lib/util';
+import { saveOutput } from '../lib/output';
 import { toast } from '../store/app';
 import { enqueue } from '../store/jobs';
 
@@ -61,7 +62,7 @@ export default function Replace() {
     j.promise
       .then(async (out) => {
         const [left] = await residualCounts(out, [find], caseSensitive);
-        downloadBlob(out, outName(name, '-replaced'));
+        void saveOutput(out, outName(name, '-replaced'));
         toast({
           kind: left === 0 ? 'success' : 'error',
           title: `Replaced ${total} match${total === 1 ? '' : 'es'} on ${pages} page${pages === 1 ? '' : 's'}`,
