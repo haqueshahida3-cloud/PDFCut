@@ -1,7 +1,9 @@
 apply plugin: 'com.android.application'
 
+def androidxActivityVersion = rootProject.ext.androidxActivityVersion
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def androidxCoreVersion = rootProject.ext.androidxCoreVersion
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
 def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
@@ -13,6 +15,7 @@ android {
     defaultConfig {
         applicationId "app.pdfcut.android"
         minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
