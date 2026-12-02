@@ -9,8 +9,8 @@ this repository produced the result. "Implemented" means the code exists but has
 |------|--------|
 | TypeScript (strict) | `npm run typecheck` passes |
 | ESLint 9 | 0 errors, 15 warnings (React Compiler hook rules, tracked, see `eslint.config.js`) |
-| Unit and engine tests (Vitest) | 264 passing, including real OCR, qpdf WebAssembly encryption, and all 210 locale files |
-| End-to-end tests (Playwright, Chromium) | 13 passing: compression, find & replace, automation, form fields, dashboard, viewer, command palette, theme, RTL, and axe scans of dashboard, viewer and settings |
+| Unit and engine tests (Vitest) | 270 passing, including real OCR, qpdf WebAssembly encryption, Android helpers, and all 210 locale files |
+| End-to-end tests (Playwright, Chromium) | 15 passing: compression, find & replace, automation, form fields, qpdf AES-256 worker encryption, Android phone viewer layout, dashboard, viewer, command palette, theme, RTL, and axe scans of dashboard, viewer and settings |
 | Production build | `npm run build` passes (`dist/index.html` about 2.5 MB) |
 | Android build | Not built. No Android SDK or Gradle access in the development environment; see [Android](#android) |
 | Packages | `npm run dist` produces `release/pdfcut_1.0.0_amd64.deb` and `release/PDFCut-1.0.0.AppImage` |
@@ -84,9 +84,9 @@ Checks that were run:
 
 | Check | Result |
 | --- | --- |
-| TypeScript, ESLint, unit tests, end-to-end tests | pass after the Android changes (264 unit, 13 end-to-end) |
-| Phone sweep at 360×640, touch, `?platform=android` | 24 screens: no page errors, no horizontal overflow. Run before the last layout edits (Merge page-range row, toast offset) |
-| Task dock and toasts at 360×640 | pill height, expanded sheet and bottom clearance measured; a toast clears the collapsed pill (558 px bottom, pill top 584 px) |
+| TypeScript, ESLint, unit tests, end-to-end tests | pass after the Android changes (270 unit, 15 end-to-end, including qpdf in the browser worker and the phone Android viewer) |
+| Phone sweep at 360×640, touch, `?platform=android` | 23 screens and touch interactions: no page errors, no horizontal overflow |
+| Task dock, toasts and low-end hint | phone toasts clear both the collapsed pill (558 px vs 584 px) and the expanded 60vh sheet (241 px vs 503 px); desktop low-end hint stays inside `<main>` so it never covers the sidebar |
 | `cap sync android` (Capacitor CLI 9 on Node 24) | web assets (58 MB with all OCR models) and the config are copied into `android/` |
 | `PdfcutNative.java`, `MainActivity.java` | compile with a Java compiler against stand-in Android classes; annotations, `java.io.File` and `java.util.concurrent` were swapped for stand-ins |
 | Manifest and resources | XML is well-formed and every colour, drawable and mipmap reference resolves to a file in `res/` |

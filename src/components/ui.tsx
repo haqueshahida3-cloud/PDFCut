@@ -17,6 +17,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { dismissToast, useApp, type Toast } from '../store/app';
 import { pushBackHandler } from '../lib/back';
+import { useIsPhone } from '../lib/media';
 import { isTouch } from '../lib/platform';
 import { cn } from '../utils/cn';
 
@@ -435,11 +436,17 @@ function ToastItem({ t }: { t: Toast }) {
 
 export function ToastHost() {
   const toasts = useApp((s) => s.toasts);
+  const phone = useIsPhone();
   return (
     <div
       className="pointer-events-none fixed bottom-4 left-1/2 z-[60] flex w-full max-w-md -translate-x-1/2 flex-col items-center gap-2 px-4 rtl:translate-x-1/2"
-      // Toasts sit just above the background-task pill when there is one.
-      style={{ bottom: 'calc(1rem + var(--inset-bottom) + min(var(--dock-h, 0px), 4.5rem))' }}
+      // On phones toasts sit above the background-task pill or expanded sheet; on desktop the dock
+      // is in the corner, so capping at 4.5rem keeps toasts near the bottom edge.
+      style={{
+        bottom: phone
+          ? 'calc(1rem + var(--inset-bottom) + var(--dock-h, 0px))'
+          : 'calc(1rem + var(--inset-bottom) + min(var(--dock-h, 0px), 4.5rem))',
+      }}
       aria-live="polite"
     >
       <AnimatePresence initial={false}>

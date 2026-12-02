@@ -41,6 +41,7 @@ export async function saveOutput(data: OutputData, name: string, type?: string):
     const bytes = await toBytes(data);
     const mimeType = mimeOf(type);
     const saved = await native.saveToDocuments(bytes, safeFileName(name), mimeType);
+    if (saved.cancelled) return;
     toast({
       kind: 'success',
       title: i18next.t('output.saved', { name: saved.name }),

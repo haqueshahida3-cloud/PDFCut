@@ -600,6 +600,15 @@ export function JobsDock() {
     };
   }, [open, phone, expanded]);
 
+  // The Android back button folds an expanded phone task sheet before leaving the screen.
+  useEffect(() => {
+    if (!phone || !open || !expanded) return;
+    return pushBackHandler(() => {
+      setExpanded(false);
+      return true;
+    });
+  }, [phone, open, expanded]);
+
   return (
     <AnimatePresence>
       {open && phone && !expanded && (
@@ -742,14 +751,18 @@ export function DropOverlay() {
 
 export function LowEndBanner() {
   const s = useSettings();
+  const phone = useIsPhone();
   // On Android the first run already turns performance mode on for slower devices, so the hint is not shown.
   if (isAndroid() || s.performanceMode || s.lowEndHintDismissed || !isLowEndDevice()) return null;
   return (
     <div
-      className="glass fixed start-4 z-40 flex max-w-md items-center gap-3 rounded-card px-4 py-3 text-sm shadow-lg"
-      style={{ bottom: 'calc(1rem + var(--inset-bottom, 0px) + min(var(--dock-h, 0px), 4.5rem))' }}
+      className={cn(
+        'glass z-30 flex max-w-md items-center gap-3 rounded-card px-4 py-3 text-sm shadow-lg',
+        phone ? 'fixed start-4' : 'absolute bottom-4 start-4',
+      )}
+      style={phone ? { bottom: 'calc(1rem + var(--inset-bottom, 0px) + min(var(--dock-h, 0px), 4.5rem))' } : undefined}
     >
-      <Gauge className="h-4 w-4 text-accent" aria-hidden="true" />
+      <Gauge className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
       <span>This computer looks low-powered. Performance mode keeps things smooth.</span>
       <Button size="sm" variant="primary" onClick={() => setSettings({ performanceMode: true, lowEndHintDismissed: true })}>
         Enable

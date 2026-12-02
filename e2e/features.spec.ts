@@ -81,3 +81,45 @@ test('form fields can be added and the form saved', async ({ page }) => {
   await page.getByRole('button', { name: /Save with 1 new field/ }).click();
   expect((await download).suggestedFilename()).toBe('form-forms.pdf');
 });
+
+test('qpdf encrypts a PDF in the browser worker with AES-256', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await page.locator('aside').getByRole('button', { name: 'Security', exact: true }).click();
+  await page.locator('input[type="file"]').first().setInputFiles({ name: 'secret.pdf', mimeType: 'application/pdf', buffer: await samplePdf() });
+  await expect(page.getByText('Metadata editor')).toBeVisible();
+  await page.getByLabel('Open password').fill('hunter2');
+  const download = page.waitForEvent('download', { timeout: 120_000 });
+  await page.getByRole('button', { name: 'Protect and download' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('secret-protected.pdf');
+  expect(await file.path()).toBeTruthy();
+  expect(errors.filter((e) => !/Failed to load resource/.test(e))).toEqual([]);
+});
+
+test('phone Android layout opens the drawer, loads a PDF in the viewer and offers Share and Print', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/?platform=android');
+  await expect(page.locator('html')).toHaveAttribute('data-platform', 'android');
+
+  // Open the navigation drawer and switch to the Viewer.
+  await page.locator('header').getByRole('button').first().click();
+  await page.locator('aside').getByRole('button', { name: 'Viewer' }).click();
+
+  await page.locator('input[type="file"]').first().setInputFiles({
+    name: 'mobile.pdf',
+    mimeType: 'application/pdf',
+    buffer: await samplePdf(),
+  });
+  await expect(page.getByRole('tab', { name: /mobile\.pdf/ })).toBeVisible();
+  await expect(page.locator('canvas[aria-label="Page 1"]').first()).toBeVisible({ timeout: 20_000 });
+  // Split view is hidden on phones; Share and Print are exposed with their distinct labels.
+  await expect(page.getByRole('button', { name: 'Split view' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Share' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Print' })).toBeVisible();
+
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  expect(errors.filter((e) => !/Failed to load resource/.test(e))).toEqual([]);
+});

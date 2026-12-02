@@ -99,11 +99,11 @@ export default function App() {
                   <Suspense fallback={<ViewSkeleton />}>{Screen && <Screen />}</Suspense>
                 </motion.div>
               </AnimatePresence>
+              <LowEndBanner />
             </main>
             <StatusBar />
           </div>
         </div>
-        <LowEndBanner />
         <ToastHost />
         <JobsDock />
         <CommandPalette />

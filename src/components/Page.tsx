@@ -23,7 +23,7 @@ export function Page({
   children: ReactNode;
 }) {
   return (
-    <div className="flex h-full flex-col overflow-hidden">
+    <div className="relative flex h-full flex-col overflow-hidden">
       {/* The title block asks for a sensible width before it shrinks, so wide action groups (undo /
           redo / save) drop to their own row on phones instead of squeezing the title into nothing. */}
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 pt-4 sm:px-6 sm:pt-5">

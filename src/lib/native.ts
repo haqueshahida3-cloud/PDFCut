@@ -18,6 +18,8 @@ export interface SavedFile {
   name: string;
   /** Human-readable location, e.g. "Documents/PDFCut/report.pdf". */
   displayPath: string;
+  /** True when the save fell back to the system picker and the user closed it without choosing a location. */
+  cancelled?: boolean;
 }
 
 export interface NativeDeviceInfo {

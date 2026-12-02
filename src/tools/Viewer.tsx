@@ -18,6 +18,7 @@ import {
   Plus,
   Printer,
   Search,
+  Share2,
   X,
   ChevronLeft,
   ChevronRight,
@@ -25,7 +26,8 @@ import {
 import { Button, Dropzone, EmptyState, Segmented, Select, useDebounced } from '../components/ui';
 import { PdfCanvas, PdfThumb, type NormRect } from '../components/PdfView';
 import { Page, loadPdfFile } from '../components/Page';
-import { printOutput } from '../lib/output';
+import { pushBackHandler } from '../lib/back';
+import { printOutput, shareOutput } from '../lib/output';
 import { useIsPhone } from '../lib/media';
 import { isAndroid } from '../lib/platform';
 import { openPdf, pageText, readOutline, type OutlineItem, type PdfDoc } from '../lib/pdfjs';
@@ -526,6 +528,31 @@ function ViewPane({ tab }: { tab: Tab }) {
     };
   }, [presenting, n]);
 
+  // Android back leaves presentation mode, focus mode or the phone side overlay before leaving the viewer.
+  useEffect(() => {
+    if (!presenting) return;
+    return pushBackHandler(() => {
+      setPresenting(false);
+      return true;
+    });
+  }, [presenting]);
+
+  useEffect(() => {
+    if (!focus) return;
+    return pushBackHandler(() => {
+      setFocus(false);
+      return true;
+    });
+  }, [focus]);
+
+  useEffect(() => {
+    if (!phone || !side) return;
+    return pushBackHandler(() => {
+      setSide(null);
+      return true;
+    });
+  }, [phone, side]);
+
   const speak = async (): Promise<void> => {
     if (!('speechSynthesis' in window)) {
       toast({ kind: 'error', title: 'Read-aloud is not supported in this browser' });
@@ -686,7 +713,17 @@ function ViewPane({ tab }: { tab: Tab }) {
             <button type="button" className="btn btn-ghost btn-sm h-8 w-8 p-0" aria-label="Focus mode" onClick={() => setFocus(true)}>
               <Focus className="h-4 w-4" />
             </button>
-            <button type="button" className="btn btn-ghost btn-sm h-8 w-8 p-0" aria-label={t('common.save')} onClick={() => void printOutput(tab.bytes, tab.name)}>
+            {isAndroid() && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm h-8 w-8 p-0"
+                aria-label={t('common.share')}
+                onClick={() => void shareOutput(tab.bytes, tab.name, 'application/pdf')}
+              >
+                <Share2 className="h-4 w-4" />
+              </button>
+            )}
+            <button type="button" className="btn btn-ghost btn-sm h-8 w-8 p-0" aria-label={t('common.print')} onClick={() => void printOutput(tab.bytes, tab.name)}>
               <Printer className="h-4 w-4" />
             </button>
           </div>

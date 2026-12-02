@@ -118,7 +118,10 @@ export function dismissToast(id: string): void {
 }
 
 export function setPending(files: File[], tool = 'viewer'): void {
-  useApp.setState({ pending: files, pendingTool: tool });
+  useApp.setState((s) => ({
+    pending: s.pendingTool === tool && s.pending.length > 0 ? [...s.pending, ...files] : files,
+    pendingTool: tool,
+  }));
 }
 
 /** Returns pending files only for the tool they were meant for, and clears them. */

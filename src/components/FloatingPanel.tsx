@@ -12,7 +12,7 @@ export function FloatingPanel({ title, children }: { title: string; children: Re
   return (
     <aside
       aria-label={title}
-      className={cn('glass rounded-card p-3 shadow-xl', phone ? 'w-full' : 'fixed bottom-12 start-4 z-30 w-64')}
+      className={cn('glass rounded-card p-3 shadow-xl', phone ? 'w-full' : 'absolute bottom-4 start-4 z-30 w-64')}
     >
       <button type="button" className="flex w-full items-center justify-between text-sm font-semibold" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         {title}
