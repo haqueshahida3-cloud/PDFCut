@@ -7,6 +7,8 @@ PDFCut is an Electron desktop app (React, Vite, Tailwind CSS, Zustand, Framer Mo
 ---
 
 > Feature status, verification results and open items are in [docs/STATUS.md](docs/STATUS.md).
+>
+> The product website and documentation live in [website/](website/README.md) (Next.js static export, deployed to GitHub Pages by `.github/workflows/website.yml`).
 
 ## Install on Debian / Ubuntu (.deb)
 

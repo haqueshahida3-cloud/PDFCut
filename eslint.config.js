@@ -9,7 +9,9 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist', 'dist-electron', 'release', 'build', 'public', 'node_modules', 'test-results', 'playwright-report', '**/*.cjs', 'android', 'site'],
+    // website/ is a separate Next.js app with its own eslint.config.mjs and its own checks
+  // (.github/workflows/website.yml runs them); it is ignored here.
+  ignores: ['dist', 'dist-electron', 'release', 'build', 'public', 'node_modules', 'test-results', 'playwright-report', '**/*.cjs', 'android', 'site', 'website'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
