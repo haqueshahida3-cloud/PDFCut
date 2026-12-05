@@ -33,7 +33,7 @@ export function ToolGrid() {
             const items = toolsInGroup(group.id);
             return (
               <Reveal key={group.id} delay={gi * 60} className="h-full">
-                <div className="flex h-full flex-col rounded-card border border-line bg-white p-6 shadow-soft">
+                <div className="flex h-full flex-col rounded-card border border-line bg-paper p-6 shadow-soft">
                   <h3 className="font-display text-[0.78rem] font-extrabold uppercase tracking-[0.16em] text-brand-600">
                     {group.name}
                   </h3>
@@ -46,7 +46,7 @@ export function ToolGrid() {
                           className="group flex items-center justify-between gap-3 py-2.5 text-[0.92rem] font-medium text-ink-700 transition-colors hover:text-brand-700"
                         >
                           {tool.name}
-                          <ArrowRight className="h-3.5 w-3.5 text-ink-300 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-500" aria-hidden />
+                          <ArrowRight className="h-3.5 w-3.5 text-ink-300 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-500 rtl:rotate-180" aria-hidden />
                         </Link>
                       </li>
                     ))}

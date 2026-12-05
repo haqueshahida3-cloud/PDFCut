@@ -34,7 +34,7 @@ export default function FaqPage() {
         documentation covers each tool in detail.
       </p>
 
-      <div className="mt-10 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white">
+      <div className="mt-10 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-paper">
         {faqs.map((faq, index) => (
           <details key={faq.q} className="faq group px-6" open={index === 0}>
             <summary className="flex items-center justify-between gap-4 py-5 text-[0.98rem] font-semibold text-ink-900">
@@ -43,7 +43,7 @@ export default function FaqPage() {
                 +
               </span>
             </summary>
-            <div className="faq-a pb-5 pr-8 text-[0.92rem] leading-relaxed text-ink-500">{faq.a}</div>
+            <div className="faq-a pb-5 pe-8 text-[0.92rem] leading-relaxed text-ink-500">{faq.a}</div>
           </details>
         ))}
       </div>
@@ -61,10 +61,10 @@ export default function FaqPage() {
             href={site.issues}
             target="_blank"
             rel="noreferrer noopener"
-            className="inline-flex h-10 items-center gap-2 rounded-full border border-line bg-white px-4 text-[0.85rem] font-semibold text-ink-800"
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-line bg-paper px-4 text-[0.85rem] font-semibold text-ink-800"
           >
             Report an issue
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+            <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
           </a>
         </div>
       </div>

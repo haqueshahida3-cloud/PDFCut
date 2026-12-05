@@ -45,7 +45,7 @@ function ToolCard({ tool }: { tool: Tool }) {
   return (
     <article
       id={tool.id}
-      className="group scroll-mt-28 rounded-card border border-line bg-white p-6 shadow-soft transition-all duration-300 hover:border-brand-200 hover:shadow-lift sm:p-7"
+      className="group scroll-mt-28 rounded-card border border-line bg-paper p-6 shadow-soft transition-all duration-300 hover:border-brand-200 hover:shadow-lift sm:p-7"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -70,7 +70,7 @@ function ToolCard({ tool }: { tool: Tool }) {
           className="inline-flex shrink-0 items-center gap-1.5 text-[0.82rem] font-semibold text-brand-700 hover:text-brand-800"
         >
           How it works
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+          <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
         </Link>
       </div>
     </article>
@@ -102,7 +102,7 @@ export default function FeaturesPage() {
             <a
               key={group.id}
               href={`#${group.id}`}
-              className="rounded-full border border-line bg-white px-4 py-2 text-[0.83rem] font-semibold text-ink-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-brand-200 hover:text-brand-700"
+              className="rounded-full border border-line bg-paper px-4 py-2 text-[0.83rem] font-semibold text-ink-700 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-brand-200 hover:text-brand-700"
             >
               {group.name}
             </a>
@@ -128,9 +128,9 @@ export default function FeaturesPage() {
             title="How PDFCut differs from the alternatives"
             lede="Online PDF sites are convenient and desktop suites are polished. This table is about the trade-off you make with each approach — not a claim about any named product's current feature list."
           />
-          <Reveal className="mt-10 overflow-hidden rounded-card border border-line bg-white shadow-soft">
+          <Reveal className="mt-10 overflow-hidden rounded-card border border-line bg-paper shadow-soft">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[46rem] border-collapse text-left">
+              <table className="w-full min-w-[46rem] border-collapse text-start">
                 <thead>
                   <tr className="border-b border-line bg-cloud">
                     <th scope="col" className="px-6 py-4 text-[0.78rem] font-bold uppercase tracking-wide text-ink-500">

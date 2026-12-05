@@ -42,10 +42,10 @@ export function Showcase() {
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 href="/features"
-                className="inline-flex h-11 items-center gap-2 rounded-full bg-ink-950 px-5 text-[0.9rem] font-semibold text-white transition-colors hover:bg-ink-800"
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-ink-950 px-5 text-[0.9rem] font-semibold text-white transition-colors hover:bg-ink-800 dark:bg-white dark:text-[#070a14] dark:hover:bg-white/90"
               >
                 Explore the tools
-                <ArrowRight className="h-4 w-4" aria-hidden />
+                <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden />
               </Link>
               <Link
                 href="/security"
@@ -63,7 +63,7 @@ export function Showcase() {
                 <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
                 <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
                 <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
-                <span className="ml-3 text-[0.72rem] font-medium tracking-wide text-ink-300">dark theme · compress</span>
+                <span className="ms-3 text-[0.72rem] font-medium tracking-wide text-ink-300">dark theme · compress</span>
               </div>
               <AppWindow dark view="content" className="block w-full" />
             </div>
@@ -110,7 +110,7 @@ export function Showcase() {
               className="mt-8 inline-flex items-center gap-2 text-[0.9rem] font-semibold text-brand-700 hover:text-brand-800"
             >
               Install the Android app
-              <ArrowRight className="h-4 w-4" aria-hidden />
+              <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden />
             </Link>
           </Reveal>
         </div>

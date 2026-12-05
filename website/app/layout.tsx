@@ -5,6 +5,7 @@ import "./globals.css";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { BackToTop } from "@/components/back-to-top";
+import { PreferencesProvider, ThemeBootstrap } from "@/components/providers";
 import { site } from "@/lib/site";
 import { canonicalPath } from "@/lib/seo";
 
@@ -57,7 +58,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <ThemeBootstrap />
+      </head>
       <body className="min-h-dvh bg-paper text-ink-900 antialiased">
         <a
           href="#main"
@@ -65,10 +69,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Skip to content
         </a>
-        <SiteHeader />
-        <main id="main">{children}</main>
-        <SiteFooter />
-        <BackToTop />
+        <PreferencesProvider>
+          <SiteHeader />
+          <main id="main">{children}</main>
+          <SiteFooter />
+          <BackToTop />
+        </PreferencesProvider>
       </body>
     </html>
   );

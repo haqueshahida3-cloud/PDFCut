@@ -54,7 +54,7 @@ export function Trust() {
         <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {promises.map((item, index) => (
             <Reveal key={item.title} delay={index * 70} className="h-full">
-              <article className="group h-full rounded-card border border-line bg-white p-7 shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-lift">
+              <article className="group h-full rounded-card border border-line bg-paper p-7 shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-lift">
                 <IconTile tone={index % 3 === 1 ? "mint" : index % 3 === 2 ? "plum" : "brand"}>
                   <item.icon className="h-[1.35rem] w-[1.35rem]" aria-hidden />
                 </IconTile>

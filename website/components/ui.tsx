@@ -10,10 +10,10 @@ const variantClass: Record<ButtonVariant, string> = {
   primary:
     "bg-brand-600 text-white shadow-[0_12px_30px_-14px_rgba(77,55,208,0.85)] hover:bg-brand-700 hover:shadow-[0_16px_36px_-14px_rgba(77,55,208,0.9)]",
   secondary:
-    "bg-white text-ink-800 border border-line shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:border-ink-200 hover:bg-cloud",
+    "bg-paper text-ink-800 border border-line shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:border-ink-200 hover:bg-cloud",
   ghost: "text-ink-700 hover:bg-mist hover:text-ink-900",
   light:
-    "bg-white/10 text-white border border-white/15 backdrop-blur-sm hover:bg-white/15 hover:border-white/25",
+    "bg-white text-[#070a14] border border-white/15 shadow-[0_10px_26px_-14px_rgba(0,0,0,0.6)] hover:bg-white/90",
 };
 
 const sizeClass = {
@@ -113,7 +113,7 @@ export function Pill({
     brand: "bg-brand-50 text-brand-700 ring-brand-100",
     mint: "bg-mint-50 text-mint-700 ring-mint-100",
     neutral: "bg-cloud text-ink-600 ring-line",
-    onDark: "bg-white/8 text-ink-100 ring-white/15",
+    onDark: "bg-ink-900/[0.06] text-ink-100 ring-white/15",
   };
   return (
     <span
@@ -157,7 +157,7 @@ export function SectionHeading({
           {title}
         </h2>
         {lede ? (
-          <p className={`mt-4 text-[1.05rem] leading-relaxed ${invert ? "text-ink-300" : "text-ink-500"}`}>{lede}</p>
+          <p className={`mt-4 text-[1.05rem] leading-relaxed ${invert ? "band-muted" : "text-ink-500"}`}>{lede}</p>
         ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
@@ -212,7 +212,7 @@ export function Card({
 }) {
   return (
     <Tag
-      className={`rounded-card border border-line bg-white p-6 shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-lift ${className}`}
+      className={`rounded-card border border-line bg-paper p-6 shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-lift ${className}`}
     >
       {children}
     </Tag>
@@ -233,7 +233,7 @@ export function IconTile({
     mint: "bg-mint-50 text-mint-600 ring-mint-100",
     sky: "bg-sky-soft text-sky-600 ring-sky-100",
     plum: "bg-[#f4edff] text-plum-600 ring-[#eadcff]",
-    onDark: "bg-white/8 text-brand-300 ring-white/12",
+    onDark: "bg-ink-900/[0.06] text-brand-300 ring-white/12",
   };
   return (
     <span

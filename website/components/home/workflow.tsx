@@ -65,7 +65,7 @@ const terminalLines: { text: React.ReactNode }[] = [
         <span className="tok-dim">$</span> <span className="tok-cmd">pdfcut</span> protect <span className="tok-str">final-small.pdf</span>{" "}
         <span className="tok-flag">--user</span> <span className="tok-str">••••••</span> <span className="tok-flag">-o</span>{" "}
         <span className="tok-str">locked.pdf</span>
-        <span className="tok-cursor ml-1" />
+        <span className="tok-cursor ms-1" />
       </>
     ),
   },
@@ -73,7 +73,7 @@ const terminalLines: { text: React.ReactNode }[] = [
 
 export function Workflow() {
   return (
-    <section className="relative overflow-hidden bg-ink-950 py-20 text-white sm:py-28">
+    <section className="band relative overflow-hidden py-20 sm:py-28">
       <div className="absolute inset-0 bg-grid-dark opacity-70" aria-hidden />
       <div
         className="pointer-events-none absolute -left-40 top-0 h-[28rem] w-[28rem] rounded-full bg-brand-700/25 blur-[120px]"
@@ -98,17 +98,17 @@ export function Workflow() {
             {steps.map((step, index) => (
               <Reveal as="li" key={step.title} delay={index * 70}>
                 <div className="group relative flex gap-5 rounded-2xl p-4 transition-colors hover:bg-white/[0.04]">
-                  <span className="relative z-10 grid h-[3.3rem] w-[3.3rem] shrink-0 place-items-center rounded-2xl border border-white/10 bg-ink-900 text-brand-300 shadow-[0_0_0_6px_var(--color-ink-950)] transition-transform duration-300 group-hover:scale-105">
+                  <span className="relative z-10 grid h-[3.3rem] w-[3.3rem] shrink-0 place-items-center rounded-2xl border border-white/10 bg-[#111731] text-brand-300 shadow-[0_0_0_6px_var(--band)] transition-transform duration-300 group-hover:scale-105">
                     <step.icon className="h-[1.35rem] w-[1.35rem]" aria-hidden />
                   </span>
                   <div className="pt-1.5">
                     <div className="flex flex-wrap items-center gap-3">
                       <h3 className="font-display text-[1.05rem] font-bold text-white">{step.title}</h3>
-                      <span className="rounded-full bg-white/8 px-2.5 py-0.5 text-[0.68rem] font-semibold uppercase tracking-wide text-ink-200">
+                      <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[0.68rem] font-semibold uppercase tracking-wide band-muted">
                         {step.meta}
                       </span>
                     </div>
-                    <p className="mt-1.5 max-w-xl text-[0.92rem] leading-relaxed text-ink-300">{step.text}</p>
+                    <p className="mt-1.5 max-w-xl text-[0.92rem] leading-relaxed band-muted">{step.text}</p>
                   </div>
                 </div>
               </Reveal>
@@ -136,7 +136,7 @@ export function Workflow() {
             </div>
             <div className="mt-4 flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-4">
               <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-mint-500" />
-              <p className="text-[0.85rem] leading-relaxed text-ink-300">
+              <p className="text-[0.85rem] leading-relaxed band-muted">
                 The same binary is the command line: script split, merge, compress, OCR, protect and repair on a server
                 or in a cron job.
               </p>
@@ -146,7 +146,7 @@ export function Workflow() {
               className="mt-5 inline-flex items-center gap-2 text-[0.9rem] font-semibold text-brand-300 transition-colors hover:text-white"
             >
               Read the command-line reference
-              <ArrowRight className="h-4 w-4" aria-hidden />
+              <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden />
             </Link>
           </Reveal>
         </div>

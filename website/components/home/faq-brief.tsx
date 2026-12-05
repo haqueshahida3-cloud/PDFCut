@@ -20,19 +20,19 @@ export function FaqBrief() {
                 className="inline-flex items-center gap-2 text-[0.9rem] font-semibold text-brand-700 hover:text-brand-800"
               >
                 Full FAQ
-                <ArrowRight className="h-4 w-4" aria-hidden />
+                <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden />
               </Link>
               <Link
                 href="/docs/troubleshooting"
                 className="inline-flex items-center gap-2 text-[0.9rem] font-semibold text-brand-700 hover:text-brand-800"
               >
                 Troubleshooting
-                <ArrowRight className="h-4 w-4" aria-hidden />
+                <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden />
               </Link>
             </div>
           </div>
 
-          <div className="divide-y divide-line rounded-card border border-line bg-white shadow-soft">
+          <div className="divide-y divide-line rounded-card border border-line bg-paper shadow-soft">
             {faqs.slice(0, 6).map((faq, i) => (
               <details key={faq.q} className="faq group px-6" open={i === 0}>
                 <summary className="flex items-center justify-between gap-4 py-5 text-[0.98rem] font-semibold text-ink-900">
@@ -41,7 +41,7 @@ export function FaqBrief() {
                     <Plus className="h-4 w-4" aria-hidden />
                   </span>
                 </summary>
-                <div className="faq-a pb-5 pr-8 text-[0.92rem] leading-relaxed text-ink-500">{faq.a}</div>
+                <div className="faq-a pb-5 pe-8 text-[0.92rem] leading-relaxed text-ink-500">{faq.a}</div>
               </details>
             ))}
           </div>

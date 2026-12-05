@@ -93,6 +93,169 @@
   }
 }
 
+/* -------------------------------------------------------------------------
+   Colour modes.
+   Semantic surfaces (paper/cloud/mist/line) and text (ink-*) are CSS variables
+   so one class of markup serves light, dark and AMOLED. Dark overrides live in
+   :root[data-mode="dark"] below; components are written against the tokens.
+   ------------------------------------------------------------------------- */
+@theme inline {
+  --color-paper: var(--paper);
+  --color-cloud: var(--cloud);
+  --color-mist: var(--mist);
+  --color-line: var(--line);
+  --color-ink-950: var(--ink-950);
+  --color-ink-900: var(--ink-900);
+  --color-ink-800: var(--ink-800);
+  --color-ink-700: var(--ink-700);
+  --color-ink-600: var(--ink-600);
+  --color-ink-500: var(--ink-500);
+  --color-ink-400: var(--ink-400);
+  --color-ink-300: var(--ink-300);
+  --color-ink-200: var(--ink-200);
+  --color-ink-100: var(--ink-100);
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-300: var(--brand-300);
+  --color-brand-700: var(--brand-700);
+  --color-brand-800: var(--brand-800);
+  --color-brand-900: var(--brand-900);
+  --color-brand-950: var(--brand-950);
+}
+
+:root {
+  --paper: #ffffff;
+  --cloud: #f6f7fc;
+  --mist: #eef0f8;
+  --line: #e5e7f1;
+  --ink-950: #070a14;
+  --ink-900: #0b1020;
+  --ink-800: #111731;
+  --ink-700: #1a2142;
+  --ink-600: #2a335c;
+  --ink-500: #46517f;
+  --ink-400: #6b76a3;
+  --ink-300: #9aa3c4;
+  --ink-200: #c9cfe2;
+  --ink-100: #e6e9f2;
+  --brand-50: #eef0ff;
+  --brand-100: #e0e3ff;
+  --brand-200: #c7cbff;
+  --brand-300: #a5a8ff;
+  --brand-400: #8b86ff;
+  --brand-500: #6a63f7;
+  --brand-600: #5b47ec;
+  --brand-700: #4d37d0;
+  --brand-800: #402faa;
+  --brand-900: #372c86;
+  --brand-950: #211a52;
+  --plum-600: #7c3aed;
+  --pink-600: #db2777;
+  --grid-line: rgb(15 23 42 / 0.045);
+  --grid-dot: rgb(15 23 42 / 0.10);
+  --glass: rgb(255 255 255 / 0.78);
+  --glass-strong: rgb(255 255 255 / 0.92);
+  --band: #070a14;
+  color-scheme: light;
+}
+
+:root[data-mode="dark"] {
+  --paper: #0b0e17;
+  --cloud: #101422;
+  --mist: #171c2c;
+  --line: #262c3f;
+  --ink-950: #f4f6fb;
+  --ink-900: #eceef7;
+  --ink-800: #dfe3ef;
+  --ink-700: #cfd4e4;
+  --ink-600: #b9c0d4;
+  --ink-500: #9aa2ba;
+  --ink-400: #7f889f;
+  --ink-300: #5f6883;
+  --ink-200: #3b4359;
+  --ink-100: #262c3e;
+  --brand-50: #1b1b3a;
+  --brand-100: #262554;
+  --brand-200: #353274;
+  --brand-300: #8f8cf5;
+  --brand-400: #918cf7;
+  --brand-500: #8f8cf5;
+  --brand-600: #8f8cf5;
+  --brand-700: #b4b1ff;
+  --brand-800: #c7c5ff;
+  --brand-900: #d9d7ff;
+  --brand-950: #e9e8ff;
+  --plum-600: #a78bfa;
+  --pink-600: #f472b6;
+  --grid-line: rgb(255 255 255 / 0.05);
+  --grid-dot: rgb(255 255 255 / 0.10);
+  --glass: rgb(18 22 34 / 0.72);
+  --glass-strong: rgb(18 22 34 / 0.92);
+  --band: #06080f;
+  color-scheme: dark;
+}
+
+/* AMOLED: true black, minimal greys, for OLED screens. */
+:root[data-mode="amoled"] {
+  --paper: #000000;
+  --cloud: #050508;
+  --mist: #0b0b10;
+  --line: #1c1c24;
+  --ink-950: #f7f7fa;
+  --ink-900: #f0f0f5;
+  --ink-800: #e4e5ec;
+  --ink-700: #d3d5df;
+  --ink-600: #bcbfd0;
+  --ink-500: #9a9eb3;
+  --ink-400: #7c8199;
+  --ink-300: #5b6078;
+  --ink-200: #34384a;
+  --ink-100: #1e2130;
+  --brand-50: #120f24;
+  --brand-100: #1a1633;
+  --brand-200: #2a2350;
+  --brand-300: #918cf7;
+  --brand-400: #a29dfa;
+  --brand-500: #918cf7;
+  --brand-600: #918cf7;
+  --brand-700: #b6b2ff;
+  --brand-800: #cac7ff;
+  --brand-900: #dcdaff;
+  --brand-950: #eceaff;
+  --plum-600: #a78bfa;
+  --pink-600: #f472b6;
+  --grid-line: rgb(255 255 255 / 0.04);
+  --grid-dot: rgb(255 255 255 / 0.08);
+  --glass: rgb(5 5 8 / 0.8);
+  --glass-strong: rgb(5 5 8 / 0.95);
+  --band: #000000;
+  color-scheme: dark;
+}
+
+/* Accent overrides, applied by the appearance menu (data-accent on <html>). */
+:root[data-accent="ocean"] { --brand-600: #2563eb; --brand-500: #3b82f6; }
+:root[data-accent="teal"] { --brand-600: #0d9488; --brand-500: #14b8a6; }
+:root[data-accent="emerald"] { --brand-600: #059669; --brand-500: #10b981; }
+:root[data-accent="amber"] { --brand-600: #d97706; --brand-500: #f59e0b; }
+:root[data-accent="rose"] { --brand-600: #e11d48; --brand-500: #f43f5e; }
+:root[data-accent="violet"] { --brand-600: #7c3aed; --brand-500: #8b5cf6; }
+:root[data-accent="slate"] { --brand-600: #475569; --brand-500: #64748b; }
+:root[data-mode="dark"][data-accent="ocean"],
+:root[data-mode="amoled"][data-accent="ocean"] { --brand-600: #60a5fa; --brand-700: #93c5fd; }
+:root[data-mode="dark"][data-accent="teal"],
+:root[data-mode="amoled"][data-accent="teal"] { --brand-600: #2dd4bf; --brand-700: #5eead4; }
+:root[data-mode="dark"][data-accent="emerald"],
+:root[data-mode="amoled"][data-accent="emerald"] { --brand-600: #34d399; --brand-700: #6ee7b7; }
+:root[data-mode="dark"][data-accent="amber"],
+:root[data-mode="amoled"][data-accent="amber"] { --brand-600: #fbbf24; --brand-700: #fcd34d; }
+:root[data-mode="dark"][data-accent="rose"],
+:root[data-mode="amoled"][data-accent="rose"] { --brand-600: #fb7185; --brand-700: #fda4af; }
+:root[data-mode="dark"][data-accent="violet"],
+:root[data-mode="amoled"][data-accent="violet"] { --brand-600: #a78bfa; --brand-700: #c4b5fd; }
+:root[data-mode="dark"][data-accent="slate"],
+:root[data-mode="amoled"][data-accent="slate"] { --brand-600: #94a3b8; --brand-700: #cbd5e1; }
+
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -101,8 +264,8 @@
   }
 
   body {
-    background-color: var(--color-paper);
-    color: var(--color-ink-900);
+    background-color: var(--paper);
+    color: var(--ink-900);
     font-family: var(--font-sans);
     font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
@@ -110,8 +273,8 @@
   }
 
   ::selection {
-    background: var(--color-brand-200);
-    color: var(--color-brand-950);
+    background: var(--brand-200);
+    color: var(--ink-950);
   }
 
   h1,
@@ -125,6 +288,32 @@
   h1,
   h2 {
     text-wrap: balance;
+  }
+
+  /* Mixed-direction pages: an English sentence inside an Arabic page should
+     keep its own punctuation at the end, not have the full stop jump to the
+     front. `plaintext` lets each block take its direction from its first strong
+     character while the page keeps its RTL layout. */
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  li,
+  dd,
+  dt,
+  summary,
+  blockquote,
+  figcaption,
+  td,
+  th {
+    unicode-bidi: plaintext;
+  }
+
+  /* An inline code token followed by a full stop reads as "dist ." once
+     plaintext bidi applies; keep the stop tight to the token. */
+  code + span[aria-hidden] {
+    margin-inline-start: -0.18em;
   }
 
   :focus-visible {
@@ -175,13 +364,13 @@
 /* ------------------------------------------------------------------ */
 @utility bg-grid {
   background-image:
-    linear-gradient(to right, rgb(15 23 42 / 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(15 23 42 / 0.045) 1px, transparent 1px);
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: 56px 56px;
 }
 
 @utility bg-dots {
-  background-image: radial-gradient(rgb(15 23 42 / 0.10) 1px, transparent 1px);
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
   background-size: 22px 22px;
 }
 
@@ -197,10 +386,84 @@
 }
 
 @utility text-gradient {
-  background-image: linear-gradient(100deg, var(--color-brand-600) 0%, var(--color-plum-600) 55%, #db2777 100%);
+  background-image: linear-gradient(100deg, var(--brand-600) 0%, var(--plum-600) 55%, var(--pink-600) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+/* Inverted "band" sections: deep ink in light mode, near-black in dark and
+   pure black on AMOLED, so the contrast with the page never disappears.
+   `bg-ink-950` used with `.band` keeps the section dark in every mode. */
+@utility band {
+  background-color: var(--band);
+  color: #ffffff;
+}
+
+/* Inside a band the ink scale would be light-on-light in dark mode, so the
+   muted text steps are pinned to fixed white alpha instead. */
+.band .band-muted {
+  color: rgb(255 255 255 / 0.72);
+}
+.band .band-dim {
+  color: rgb(255 255 255 / 0.5);
+}
+.band .band-line {
+  border-color: rgb(255 255 255 / 0.1);
+}
+
+/* ------------------------------------------------------------------ */
+/* Frosted surfaces (the translucent header, menus and sheets)         */
+/* ------------------------------------------------------------------ */
+@utility frost {
+  background-color: var(--glass);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+}
+
+@utility frost-strong {
+  background-color: var(--glass-strong);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8);
+  backdrop-filter: blur(28px) saturate(1.8);
+}
+
+/* Where the effect would only cost paint, use a solid surface instead. */
+@media (prefers-reduced-transparency: reduce) {
+  .frost {
+    background-color: var(--paper);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .frost-strong {
+    background-color: var(--paper);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .frost {
+    background-color: color-mix(in srgb, var(--paper) 96%, transparent);
+  }
+  .frost-strong {
+    background-color: var(--paper);
+  }
+}
+
+/* Popovers and sheets share one entrance so the menus feel of a piece. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility animate-pop {
+  animation: pop-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @utility hairline {
@@ -248,7 +511,7 @@
 /* Documentation typography                                            */
 /* ------------------------------------------------------------------ */
 .prose-docs {
-  color: var(--color-ink-700);
+  color: var(--ink-700);
   font-size: 0.975rem;
   line-height: 1.75;
 
@@ -257,7 +520,7 @@
   }
 
   & h2 {
-    color: var(--color-ink-900);
+    color: var(--ink-900);
     font-size: 1.5rem;
     font-weight: 700;
     letter-spacing: -0.02em;
@@ -266,7 +529,7 @@
   }
 
   & h3 {
-    color: var(--color-ink-900);
+    color: var(--ink-900);
     font-size: 1.1rem;
     font-weight: 650;
     margin-top: 1.9rem;
@@ -279,18 +542,18 @@
   }
 
   & a {
-    color: var(--color-brand-600);
+    color: var(--brand-600);
     font-weight: 550;
     text-decoration: underline;
-    text-decoration-color: color-mix(in srgb, var(--color-brand-600) 30%, transparent);
+    text-decoration-color: color-mix(in srgb, var(--brand-600) 30%, transparent);
     text-underline-offset: 3px;
     &:hover {
-      text-decoration-color: var(--color-brand-600);
+      text-decoration-color: var(--brand-600);
     }
   }
 
   & strong {
-    color: var(--color-ink-900);
+    color: var(--ink-900);
     font-weight: 650;
   }
 
@@ -311,21 +574,21 @@
   }
 
   & li::marker {
-    color: var(--color-brand-400);
+    color: var(--brand-400);
   }
 
   & code {
     font-family: var(--font-mono);
     font-size: 0.84em;
-    background: var(--color-mist);
-    border: 1px solid var(--color-line);
+    background: var(--mist);
+    border: 1px solid var(--line);
     border-radius: 0.35rem;
     padding: 0.1em 0.38em;
-    color: var(--color-ink-800);
+    color: var(--ink-800);
   }
 
   & pre {
-    background: var(--color-ink-900);
+    background: var(--ink-900);
     color: #e7eaf6;
     border-radius: 0.9rem;
     padding: 1rem 1.15rem;
@@ -344,11 +607,11 @@
   }
 
   & blockquote {
-    border-left: 3px solid var(--color-brand-300);
-    background: var(--color-brand-50);
+    border-left: 3px solid var(--brand-300);
+    background: var(--brand-50);
     border-radius: 0 0.75rem 0.75rem 0;
     padding: 0.85rem 1.1rem;
-    color: var(--color-ink-700);
+    color: var(--ink-700);
   }
 
   & table {
@@ -362,16 +625,16 @@
   & th {
     text-align: left;
     font-weight: 600;
-    color: var(--color-ink-900);
+    color: var(--ink-900);
     padding: 0.6rem 0.9rem;
-    border-bottom: 1px solid var(--color-line);
+    border-bottom: 1px solid var(--line);
     background: var(--color-cloud);
     white-space: nowrap;
   }
 
   & td {
     padding: 0.6rem 0.9rem;
-    border-bottom: 1px solid var(--color-line);
+    border-bottom: 1px solid var(--line);
     vertical-align: top;
   }
 
@@ -422,16 +685,16 @@
 /* Screenshot frame: a soft device window with a real shadow. */
 .shot-frame {
   border-radius: var(--radius-window);
-  background: #fff;
+  background: var(--paper);
   box-shadow:
-    0 0 0 1px rgb(15 23 42 / 0.07),
-    0 2px 6px rgb(9 12 26 / 0.05),
+    0 0 0 1px color-mix(in srgb, var(--ink-900) 8%, transparent),
+    0 2px 6px rgb(9 12 26 / 0.06),
     0 50px 100px -40px rgb(44 37 120 / 0.4);
   overflow: hidden;
 }
 
 .shot-frame-dark {
-  background: var(--color-ink-900);
+  background: var(--ink-900);
   box-shadow:
     0 0 0 1px rgb(255 255 255 / 0.08),
     0 2px 6px rgb(0 0 0 / 0.3),

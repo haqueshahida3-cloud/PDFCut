@@ -53,6 +53,8 @@ export function AppWindow({
   return (
     <svg
       viewBox={view === "content" ? "236 60 828 646" : "0 0 1120 720"}
+      // The artwork is a left-to-right app; keep it unmirrored in RTL pages.
+      style={{ direction: "ltr" }}
       className={className}
       role="img"
       aria-label="The PDFCut desktop app showing the Compress tool with presets and a before-and-after size preview"
