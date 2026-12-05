@@ -80,7 +80,7 @@ export function SiteHeader() {
             type="button"
             onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }))}
             className="hidden h-10 items-center justify-center rounded-full text-ink-600 transition-colors hover:bg-mist hover:text-ink-900 sm:inline-flex sm:w-10 xl:w-auto xl:justify-start xl:gap-2 xl:border xl:border-line xl:bg-paper/60 xl:py-1.5 xl:pe-2 xl:ps-3 xl:text-[0.8rem] xl:font-medium xl:text-ink-400 xl:hover:border-ink-200 xl:hover:bg-transparent"
-            aria-label={`${t("palette.open")} (Ctrl K)`}
+            aria-keyshortcuts="Control+K Meta+K"
           >
             <Search className="h-[1.05rem] w-[1.05rem] xl:h-3.5 xl:w-3.5" aria-hidden />
             <span className="hidden max-w-[9rem] truncate whitespace-nowrap xl:inline">{t("palette.open")}</span>
