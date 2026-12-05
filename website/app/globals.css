@@ -6,7 +6,14 @@
    indigo → violet. Do not add colours outside this scale without a reason.
    ------------------------------------------------------------------------- */
 @theme {
-  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans:
+    /* System Latin first, then explicit fallbacks for the scripts Inter does
+       not cover: Arabic, Devanagari, Bengali and CJK. */
+    "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    "Noto Sans Arabic", "Noto Naskh Arabic", "Geeza Pro",
+    "Noto Sans Devanagari", "Nirmala UI", "Noto Sans Bengali", "Noto Sans",
+    "Microsoft YaHei", "PingFang SC", "Hiragino Sans", "Noto Sans CJK SC",
+    sans-serif;
   --font-display: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
 
@@ -315,7 +322,6 @@
   h3,
   h4,
   p,
-  li,
   dd,
   dt,
   summary,
@@ -573,9 +579,13 @@
     font-weight: 650;
   }
 
+  /* Markers stay in the outside box so wrapped lines keep their hanging
+     indent. The item keeps the page direction, which puts the marker on the
+     correct side; the text inside is isolated, so an English sentence on an
+     Arabic page still ends with its own full stop. */
   & ul,
   & ol {
-    padding-left: 1.35rem;
+    padding-inline-start: 1.35rem;
     display: flex;
     flex-direction: column;
     gap: 0.4rem;
@@ -589,8 +599,24 @@
     list-style: decimal;
   }
 
+  /* Number and text follow the page direction together, so an English list
+     on an Arabic page reads normally instead of flipping its full stops. */
+  & li {
+    unicode-bidi: normal;
+    direction: inherit;
+  }
+
+  & li > p,
+  & li > span,
+  & li > a,
+  & li > div {
+    unicode-bidi: isolate;
+    text-align: start;
+  }
+
   & li::marker {
     color: var(--brand-400);
+    unicode-bidi: isolate;
   }
 
   & code {
@@ -623,9 +649,9 @@
   }
 
   & blockquote {
-    border-left: 3px solid var(--brand-300);
+    border-inline-start: 3px solid var(--brand-300);
     background: var(--brand-50);
-    border-radius: 0 0.75rem 0.75rem 0;
+    border-radius: 0.75rem;
     padding: 0.85rem 1.1rem;
     color: var(--ink-700);
   }
