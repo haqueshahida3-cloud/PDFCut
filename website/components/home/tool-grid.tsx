@@ -1,28 +1,27 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { SectionHeading } from "@/components/ui";
 import { Reveal } from "@/components/reveal";
 import { groups, toolsInGroup } from "@/lib/tools";
+import { usePrefs } from "@/components/providers";
 
 export function ToolGrid() {
+  const { t } = usePrefs();
   return (
     <section id="tools" className="py-20 sm:py-28">
       <div className="wrap">
         <SectionHeading
-          eyebrow="The toolkit"
-          title={
-            <>
-              Nineteen tools that replace
-              <br className="hidden sm:block" /> a drawer full of subscriptions.
-            </>
-          }
-          lede="Every operation is a first-class part of the app, not a link to a website. Open a document once and keep working on it across tools."
+          eyebrow={t("tools.eyebrow")}
+          title={t("tools.title")}
+          lede={t("tools.lede")}
           action={
             <Link
               href="/features"
               className="inline-flex items-center gap-2 rounded-full border border-line px-5 py-2.5 text-[0.9rem] font-semibold text-ink-800 transition-colors hover:border-brand-200 hover:bg-cloud"
             >
-              All features in detail
+              {t("tools.all")}
               <ArrowUpRight className="h-4 w-4" aria-hidden />
             </Link>
           }

@@ -1,9 +1,12 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 import { AndroidIcon, GlobeIcon, LinuxIcon, WindowsIcon } from "@/components/icons";
 import { SectionHeading } from "@/components/ui";
 import { Reveal } from "@/components/reveal";
 import { platforms } from "@/lib/site";
+import { usePrefs } from "@/components/providers";
 
 const iconMap = {
   windows: WindowsIcon,
@@ -13,13 +16,14 @@ const iconMap = {
 };
 
 export function Platforms() {
+  const { t } = usePrefs();
   return (
     <section id="platforms" className="border-y border-line bg-cloud py-20 sm:py-28">
       <div className="wrap">
         <SectionHeading
-          eyebrow="One app, four platforms"
-          title="Start where you already work"
-          lede="The same interface and the same engines run on Windows, Android, Linux and in the browser. Your habits, shortcuts and themes carry over."
+          eyebrow={t("platforms.eyebrow")}
+          title={t("platforms.title")}
+          lede={t("platforms.lede")}
           action={
             <Link
               href="/download"

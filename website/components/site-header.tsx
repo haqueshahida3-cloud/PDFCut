@@ -51,7 +51,7 @@ export function SiteHeader() {
       } ${scrolled ? "border-b border-line shadow-[0_1px_0_rgba(15,23,42,0.04)]" : "border-b border-transparent"}`}
     >
       <div className="wrap flex h-[4.5rem] items-center justify-between gap-4">
-        <Link href="/" aria-label="PDFCut home" className="shrink-0">
+        <Link href="/" title="PDFCut home" className="shrink-0">
           <Logo />
         </Link>
 

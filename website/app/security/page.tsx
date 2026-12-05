@@ -133,7 +133,7 @@ export default function SecurityPage() {
                 <ArrowRight className="h-5 w-5 text-ink-300" />
               </div>
               <div className="rounded-2xl border border-line bg-paper p-5">
-                <p className="text-[0.7rem] font-bold uppercase tracking-wide text-mint-700">Back to you</p>
+                <p className="text-[0.7rem] font-bold uppercase tracking-wide text-mint-600 dark:text-mint-500">Back to you</p>
                 <p className="mt-2 font-display text-[1.05rem] font-bold text-ink-900">The result</p>
                 <p className="mt-1 text-[0.82rem] text-ink-500">Saved where you choose: Downloads, Documents/PDFCut, or a picker.</p>
               </div>

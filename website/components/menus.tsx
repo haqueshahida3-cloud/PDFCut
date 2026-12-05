@@ -62,13 +62,13 @@ export function AppearanceMenu({ compact = false, inSheet = false }: { compact?:
           aria-expanded={open}
           aria-controls={id}
           aria-haspopup="dialog"
-          aria-label={t("site.appearance")}
           title={t("site.appearance")}
           className={`inline-flex h-10 items-center gap-1.5 rounded-full text-ink-600 transition-colors hover:bg-mist hover:text-ink-900 ${
             compact ? "w-10 justify-center" : "px-3"
           }`}
         >
           <Icon className="h-[1.05rem] w-[1.05rem]" aria-hidden />
+          {compact ? <span className="sr-only">{t("site.appearance")}</span> : null}
           {!compact ? <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden /> : null}
         </button>
       ) : null}
@@ -227,13 +227,13 @@ export function LanguageMenu({ compact = false, inSheet = false }: { compact?: b
           aria-expanded={open}
           aria-controls={id}
           aria-haspopup="dialog"
-          aria-label={t("site.language")}
           title={t("site.language")}
           className={`inline-flex h-10 items-center gap-1.5 rounded-full text-ink-600 transition-colors hover:bg-mist hover:text-ink-900 ${
             compact ? "w-10 justify-center" : "px-3"
           }`}
         >
           <Languages className="h-[1.05rem] w-[1.05rem]" aria-hidden />
+          {compact ? <span className="sr-only">{t("site.language")}</span> : null}
           {!compact ? <span className="max-w-[7.5rem] truncate text-[0.82rem] font-semibold">{current.name}</span> : null}
           {!compact ? <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden /> : null}
         </button>

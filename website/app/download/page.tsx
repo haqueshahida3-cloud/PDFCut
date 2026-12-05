@@ -68,7 +68,7 @@ export default function DownloadPage() {
                         </span>
                         <div>
                           <h2 className="font-display text-[1.45rem] font-extrabold text-ink-900">{platform.name}</h2>
-                          <p className="text-[0.85rem] text-ink-400">{platform.formats}</p>
+                          <p className="text-[0.85rem] text-ink-500">{platform.formats}</p>
                         </div>
                         <span
                           className={`ms-auto rounded-full px-3 py-1 text-[0.68rem] font-bold uppercase tracking-wide ${
@@ -87,14 +87,14 @@ export default function DownloadPage() {
 
                       <dl className="mt-6 grid gap-4 sm:grid-cols-2">
                         <div className="rounded-xl bg-cloud p-4">
-                          <dt className="flex items-center gap-1.5 text-[0.7rem] font-bold uppercase tracking-wide text-ink-400">
+                          <dt className="flex items-center gap-1.5 text-[0.7rem] font-bold uppercase tracking-wide text-ink-500">
                             <Cpu className="h-3.5 w-3.5" aria-hidden />
                             Requirements
                           </dt>
                           <dd className="mt-1 text-[0.85rem] font-medium text-ink-800">{platform.requirement}</dd>
                         </div>
                         <div className="rounded-xl bg-cloud p-4">
-                          <dt className="flex items-center gap-1.5 text-[0.7rem] font-bold uppercase tracking-wide text-ink-400">
+                          <dt className="flex items-center gap-1.5 text-[0.7rem] font-bold uppercase tracking-wide text-ink-500">
                             <HardDrive className="h-3.5 w-3.5" aria-hidden />
                             File
                           </dt>

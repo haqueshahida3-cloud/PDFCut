@@ -31,7 +31,7 @@ const columns = [
       { label: "Source code", href: site.repo, external: true },
       { label: "Report a bug", href: site.issues, external: true },
       { label: "Legal & privacy policy", href: "/legal/privacy" },
-      { label: "Changelog", href: "/about#changelog" },
+      { label: "What's new", href: "/whats-new" },
     ],
   },
 ];
@@ -67,7 +67,7 @@ export function SiteFooter() {
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
             {columns.map((column) => (
               <div key={column.title}>
-                <h3 className="text-[0.72rem] font-bold uppercase tracking-[0.16em] band-dim">{column.title}</h3>
+                <h2 className="text-[0.72rem] font-bold uppercase tracking-[0.16em] band-dim">{column.title}</h2>
                 <ul className="mt-4 space-y-2.5">
                   {column.links.map((link) => (
                     <li key={link.label}>

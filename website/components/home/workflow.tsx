@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowRight, FileText, ScanText, PenLine, Lock, Download } from "lucide-react";
 import { Reveal } from "@/components/reveal";
+import { usePrefs } from "@/components/providers";
 import { SectionHeading } from "@/components/ui";
 import { Check as CheckIcon } from "@/components/icons";
 
@@ -72,6 +75,7 @@ const terminalLines: { text: React.ReactNode }[] = [
 ];
 
 export function Workflow() {
+  const { t } = usePrefs();
   return (
     <section className="band relative overflow-hidden py-20 sm:py-28">
       <div className="absolute inset-0 bg-grid-dark opacity-70" aria-hidden />
@@ -87,9 +91,9 @@ export function Workflow() {
       <div className="wrap relative">
         <SectionHeading
           invert
-          eyebrow="A complete workflow"
-          title="From a stack of scans to a locked, signed PDF — in one place."
-          lede="You never have to email a file to yourself between steps. The document stays in memory and moves from tool to tool."
+          eyebrow={t("workflow.eyebrow")}
+          title={t("workflow.title")}
+          lede={t("workflow.lede")}
         />
 
         <div className="mt-14 grid gap-10 lg:grid-cols-[1.25fr_1fr] lg:gap-14">
@@ -123,7 +127,7 @@ export function Workflow() {
                   <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
                   <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
                 </div>
-                <span className="text-[0.7rem] font-medium tracking-wide text-ink-400">pdfcut · zsh</span>
+                <span className="text-[0.7rem] font-medium tracking-wide text-white/55">pdfcut · zsh</span>
                 <span className="w-10" />
               </div>
               <div className="terminal space-y-0.5 overflow-x-auto px-5 py-5">

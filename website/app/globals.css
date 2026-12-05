@@ -21,17 +21,18 @@
   --color-ink-200: #c9cfe2;
   --color-ink-100: #e6e9f2;
 
-  --color-brand-50: #eef0ff;
-  --color-brand-100: #e0e3ff;
-  --color-brand-200: #c7cbff;
-  --color-brand-300: #a5a8ff;
-  --color-brand-400: #8b86ff;
-  --color-brand-500: #6a63f7;
-  --color-brand-600: #5b47ec;
-  --color-brand-700: #4d37d0;
-  --color-brand-800: #402faa;
-  --color-brand-900: #372c86;
-  --color-brand-950: #211a52;
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-300: var(--brand-300);
+  --color-brand-400: var(--brand-400);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+  --color-brand-800: var(--brand-800);
+  --color-brand-900: var(--brand-900);
+  --color-brand-950: var(--brand-950);
+  --color-brand-cta: var(--brand-cta);
 
   --color-plum-500: #8b5cf6;
   --color-plum-600: #7c3aed;
@@ -118,10 +119,14 @@
   --color-brand-100: var(--brand-100);
   --color-brand-200: var(--brand-200);
   --color-brand-300: var(--brand-300);
+  --color-brand-400: var(--brand-400);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
   --color-brand-700: var(--brand-700);
   --color-brand-800: var(--brand-800);
   --color-brand-900: var(--brand-900);
   --color-brand-950: var(--brand-950);
+  --color-brand-cta: var(--brand-cta);
 }
 
 :root {
@@ -135,7 +140,7 @@
   --ink-700: #1a2142;
   --ink-600: #2a335c;
   --ink-500: #46517f;
-  --ink-400: #6b76a3;
+  --ink-400: #646e9b;
   --ink-300: #9aa3c4;
   --ink-200: #c9cfe2;
   --ink-100: #e6e9f2;
@@ -146,6 +151,7 @@
   --brand-400: #8b86ff;
   --brand-500: #6a63f7;
   --brand-600: #5b47ec;
+  --brand-cta: #5b47ec;
   --brand-700: #4d37d0;
   --brand-800: #402faa;
   --brand-900: #372c86;
@@ -171,7 +177,7 @@
   --ink-700: #cfd4e4;
   --ink-600: #b9c0d4;
   --ink-500: #9aa2ba;
-  --ink-400: #7f889f;
+  --ink-400: #8d96ae;
   --ink-300: #5f6883;
   --ink-200: #3b4359;
   --ink-100: #262c3e;
@@ -180,8 +186,9 @@
   --brand-200: #353274;
   --brand-300: #8f8cf5;
   --brand-400: #918cf7;
-  --brand-500: #8f8cf5;
-  --brand-600: #8f8cf5;
+  --brand-500: #8b86ff;
+  --brand-600: #a29dfa;
+  --brand-cta: #5140d6;
   --brand-700: #b4b1ff;
   --brand-800: #c7c5ff;
   --brand-900: #d9d7ff;
@@ -208,7 +215,7 @@
   --ink-700: #d3d5df;
   --ink-600: #bcbfd0;
   --ink-500: #9a9eb3;
-  --ink-400: #7c8199;
+  --ink-400: #8b90a8;
   --ink-300: #5b6078;
   --ink-200: #34384a;
   --ink-100: #1e2130;
@@ -217,8 +224,9 @@
   --brand-200: #2a2350;
   --brand-300: #918cf7;
   --brand-400: #a29dfa;
-  --brand-500: #918cf7;
-  --brand-600: #918cf7;
+  --brand-500: #9a95ff;
+  --brand-600: #a9a4ff;
+  --brand-cta: #4b3cc9;
   --brand-700: #b6b2ff;
   --brand-800: #cac7ff;
   --brand-900: #dcdaff;
@@ -234,13 +242,14 @@
 }
 
 /* Accent overrides, applied by the appearance menu (data-accent on <html>). */
-:root[data-accent="ocean"] { --brand-600: #2563eb; --brand-500: #3b82f6; }
-:root[data-accent="teal"] { --brand-600: #0d9488; --brand-500: #14b8a6; }
-:root[data-accent="emerald"] { --brand-600: #059669; --brand-500: #10b981; }
-:root[data-accent="amber"] { --brand-600: #d97706; --brand-500: #f59e0b; }
-:root[data-accent="rose"] { --brand-600: #e11d48; --brand-500: #f43f5e; }
-:root[data-accent="violet"] { --brand-600: #7c3aed; --brand-500: #8b5cf6; }
-:root[data-accent="slate"] { --brand-600: #475569; --brand-500: #64748b; }
+:root[data-accent="ocean"] { --brand-600: #2563eb; --brand-500: #3b82f6; --accent-ink: #1d4ed8; --accent-halo: #dbeafe; --brand-cta: #1d4ed8; }
+:root[data-accent="teal"] { --brand-600: #0d9488; --brand-500: #14b8a6; --accent-ink: #0f766e; --accent-halo: #ccfbf1; --brand-cta: #0f766e; }
+:root[data-accent="emerald"] { --brand-600: #059669; --brand-500: #10b981; --accent-ink: #047857; --accent-halo: #d1fae5; --brand-cta: #047857; }
+:root[data-accent="amber"] { --brand-600: #d97706; --brand-500: #f59e0b; --accent-ink: #b45309; --accent-halo: #fef3c7; --brand-cta: #b45309; }
+:root[data-accent="rose"] { --brand-600: #e11d48; --brand-500: #f43f5e; --accent-ink: #be123c; --accent-halo: #ffe4e6; --brand-cta: #be123c; }
+:root[data-accent="violet"] { --brand-600: #7c3aed; --brand-500: #8b5cf6; --accent-ink: #6d28d9; --accent-halo: #ede9fe; --brand-cta: #6d28d9; }
+:root[data-accent="slate"] { --brand-600: #475569; --brand-500: #64748b; --accent-ink: #334155; --accent-halo: #e2e8f0; --brand-cta: #334155; }
+:root[data-accent="indigo"] { --accent-ink: #4d37d0; --accent-halo: #e0e3ff; --brand-cta: #4d37d0; }
 :root[data-mode="dark"][data-accent="ocean"],
 :root[data-mode="amoled"][data-accent="ocean"] { --brand-600: #60a5fa; --brand-700: #93c5fd; }
 :root[data-mode="dark"][data-accent="teal"],
@@ -255,6 +264,13 @@
 :root[data-mode="amoled"][data-accent="violet"] { --brand-600: #a78bfa; --brand-700: #c4b5fd; }
 :root[data-mode="dark"][data-accent="slate"],
 :root[data-mode="amoled"][data-accent="slate"] { --brand-600: #94a3b8; --brand-700: #cbd5e1; }
+
+/* On dark surfaces the mid brand step is too dim for small text, so eyebrow
+   labels and inline links move up the scale. */
+:root[data-mode="dark"] .text-brand-600,
+:root[data-mode="amoled"] .text-brand-600 {
+  color: var(--brand-300);
+}
 
 @layer base {
   html {

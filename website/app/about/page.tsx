@@ -96,7 +96,7 @@ export default function AboutPage() {
                 href={site.repo}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="inline-flex h-11 items-center gap-2 rounded-full bg-ink-950 px-5 text-[0.9rem] font-semibold text-white transition-colors hover:bg-ink-800 dark:bg-white dark:text-[#070a14] dark:hover:bg-white/90"
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-ink-950 px-5 text-[0.9rem] font-semibold text-white transition-colors hover:bg-ink-800 [[data-mode='dark']_&]:bg-white [[data-mode='dark']_&]:text-[#070a14] [[data-mode='amoled']_&]:bg-white [[data-mode='amoled']_&]:text-[#070a14]"
               >
                 <GithubIcon className="h-4 w-4" aria-hidden />
                 Browse the source

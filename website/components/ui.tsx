@@ -8,7 +8,7 @@ type ButtonVariant = "primary" | "secondary" | "ghost" | "light";
 
 const variantClass: Record<ButtonVariant, string> = {
   primary:
-    "bg-brand-600 text-white shadow-[0_12px_30px_-14px_rgba(77,55,208,0.85)] hover:bg-brand-700 hover:shadow-[0_16px_36px_-14px_rgba(77,55,208,0.9)]",
+    "bg-brand-cta text-white shadow-[0_12px_30px_-14px_rgba(77,55,208,0.85)] hover:brightness-110 hover:shadow-[0_16px_36px_-14px_rgba(77,55,208,0.9)]",
   secondary:
     "bg-paper text-ink-800 border border-line shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:border-ink-200 hover:bg-cloud",
   ghost: "text-ink-700 hover:bg-mist hover:text-ink-900",

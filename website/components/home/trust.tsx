@@ -1,5 +1,8 @@
+"use client";
+
 import { Ban, Clock3, CreditCard, FileCheck2, Fingerprint, WifiOff } from "lucide-react";
 import { IconTile, SectionHeading } from "@/components/ui";
+import { usePrefs } from "@/components/providers";
 import { Reveal } from "@/components/reveal";
 
 const promises = [
@@ -36,19 +39,15 @@ const promises = [
 ];
 
 export function Trust() {
+  const { t } = usePrefs();
   return (
     <section className="border-y border-line bg-cloud py-20 sm:py-28">
       <div className="wrap">
         <SectionHeading
-          eyebrow="Why PDFCut exists"
+          eyebrow={t("trust.eyebrow")}
           align="center"
-          title={
-            <>
-              Private by architecture,
-              <br className="hidden sm:block" /> not by promise.
-            </>
-          }
-          lede="Most “free online PDF” sites work by uploading your document to a server you know nothing about. PDFCut removes the server. Privacy is what is left when there is nowhere for a file to go."
+          title={t("trust.title")}
+          lede={t("trust.lede")}
         />
 
         <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
