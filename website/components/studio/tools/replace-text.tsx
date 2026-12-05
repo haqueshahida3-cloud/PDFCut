@@ -32,7 +32,11 @@ export function ReplaceTextTool() {
     }
   };
 
-  if (output) return <ResultPanel filename={`${baseName(file?.name ?? "document")}-replaced.pdf`} bytes={output.bytes} onReset={() => { setOutput(null); clear(); }} note={`${output.replaced} occurrences replaced.`} />;
+  if (output) return <ResultPanel filename={`${baseName(file?.name ?? "document")}-replaced.pdf`} bytes={output.bytes} onReset={() => { setOutput(null); clear(); }} note={
+          output.replaced === 1
+            ? "One passage replaced. Kerning between the letters is preserved."
+            : `${output.replaced} passages replaced. Kerning between the letters is preserved.`
+        } />;
 
   return (
     <div className="rounded-card border border-line bg-paper p-5 shadow-soft sm:p-6">

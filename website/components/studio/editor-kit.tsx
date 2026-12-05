@@ -110,9 +110,9 @@ export function DropZone({
 /* ------------------------------------------------------------------ */
 
 /**
- * Render one page to a canvas with pdf.js. The worker and fonts are copied into
- * `public/pdfjs`, so this works offline after the first visit and never talks
- * to a CDN.
+ * Render one page with pdf.js. Pages share a single document per file and a
+ * small render queue (see thumbnail-pool), so a long file does not start a
+ * worker per page.
  */
 export function usePageThumb(bytes: Uint8Array | null, pageIndex: number, width = 150) {
   const [url, setUrl] = useState<string | null>(null);
@@ -121,40 +121,29 @@ export function usePageThumb(bytes: Uint8Array | null, pageIndex: number, width 
   useEffect(() => {
     if (!bytes) return;
     let cancelled = false;
-    let objectUrl: string | null = null;
-    (async () => {
-      setState("loading");
-      try {
-        const pdfjs = await import("pdfjs-dist");
-        pdfjs.GlobalWorkerOptions.workerSrc = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/pdfjs/pdf.worker.min.mjs`;
-        const task = pdfjs.getDocument({ data: bytes.slice(), cMapUrl: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/pdfjs/cmaps/`, cMapPacked: true });
-        const doc = await task.promise;
-        const page = await doc.getPage(pageIndex + 1);
-        const viewport = page.getViewport({ scale: 1 });
-        const scale = width / viewport.width;
-        const scaled = page.getViewport({ scale });
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.ceil(scaled.width);
-        canvas.height = Math.ceil(scaled.height);
-        const context = canvas.getContext("2d");
-        if (!context) throw new Error("no 2d context");
-        await page.render({ canvas, canvasContext: context, viewport: scaled }).promise;
-        const blob: Blob | null = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.72));
-        if (blob && !cancelled) {
-          objectUrl = URL.createObjectURL(blob);
-          setUrl(objectUrl);
-          setState("ready");
+    // The initial state is already "idle", which the caller renders as a
+    // spinner, so there is nothing to set synchronously here.
+    import("./thumbnail-pool")
+      .then((pool) => pool.renderThumbnail(bytes, pageIndex, width))
+      .then((objectUrl) => {
+        if (cancelled) {
+          URL.revokeObjectURL(objectUrl);
+          return;
         }
-        await doc.destroy();
-      } catch {
+        setUrl(objectUrl);
+        setState("ready");
+      })
+      .catch(() => {
         if (!cancelled) setState("error");
-      }
-    })();
+      });
     return () => {
       cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [bytes, pageIndex, width]);
+
+  useEffect(() => () => {
+    if (url) URL.revokeObjectURL(url);
+  }, [url]);
 
   return { url, state };
 }

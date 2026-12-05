@@ -584,21 +584,54 @@ export function replaceInContentStream(
   replacement: string,
   onHit: () => void,
 ): string {
-  // Literal and hex strings, in stream order. Everything between matches is
-  // copied through untouched, so operators stay exactly where they were.
-  const pattern = /\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f\s]+>/g;
-  return source.replace(pattern, (token) => {
-    const isHex = token.startsWith("<");
-    const text = isHex ? decodeHex(token) : decodeLiteral(token.slice(1, -1));
-    if (!text.includes(find)) return token;
-    const next = text.split(find).join(replacement);
+  // Text is drawn in runs, and a word gap is usually kerning rather than a space
+  // character: pdfTeX writes "Trace-based Just" as [(T)74(race-based)-250(J)…].
+  // Matching run by run would miss nearly everything, so a drawn array is joined
+  // into readable text — small kerning ignored, a large kern read as a space —
+  // matched there, and written back as a single fresh run. The new run uses the
+  // first font in the array and loses the finer kerning, which is a fair trade
+  // for text that actually changes; positions on the page do not move.
+  const showText = /\[(?:[^\]\\]|\\.)*\]\s*TJ|(\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f\s]+>)\s*(?:Tj|'|")/g;
+  const GAP = 150; // thousandths of an em; inter-letter kerning is far smaller
+
+  return source.replace(showText, (whole, single: string | undefined) => {
+    const textOf = (token: string) => (token.startsWith("<") ? decodeHex(token) : decodeLiteral(token.slice(1, -1)));
+    const encode = (text: string, like: string) => (like.startsWith("<") ? `<${toHex(text)}>` : encodeLiteral(text));
+
+    if (single !== undefined) {
+      const text = textOf(single);
+      if (!text.includes(find)) return whole;
+      onHit();
+      const operator = whole.slice(whole.lastIndexOf(single) + single.length).trim();
+      return `${encode(text.split(find).join(replacement), single)} ${operator}`;
+    }
+
+    const inner = whole.slice(whole.indexOf("[") + 1, whole.lastIndexOf("]"));
+    const pieces = Array.from(inner.matchAll(/\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f\s]+>|-?\d*\.?\d+/g)).map((m) => m[0]);
+    const isString = (piece: string) => /^[(<]/.test(piece);
+    if (!pieces.length || !pieces.some(isString)) return whole;
+
+    let joined = "";
+    for (const piece of pieces) {
+      if (isString(piece)) joined += textOf(piece);
+      else if (Math.abs(Number(piece)) >= GAP) joined += " ";
+    }
+    if (!joined.includes(find)) return whole;
     onHit();
-    if (!isHex) return encodeLiteral(next);
-    // Hex strings keep their encoding, so mixed content stays valid.
-    let hex = "";
-    for (let i = 0; i < next.length; i++) hex += next.charCodeAt(i).toString(16).padStart(2, "0");
-    return `<${hex}>`;
+
+    // The replacement is written in the style of the first string in the array,
+    // and the two spaces that surround it (if any) are kept as plain gaps.
+    const firstString = pieces.find(isString) ?? "()";
+    const next = joined.split(find).join(replacement);
+    return `[${encode(next, firstString)}]TJ`;
   });
+}
+
+
+function toHex(text: string): string {
+  let hex = "";
+  for (let i = 0; i < text.length; i++) hex += text.charCodeAt(i).toString(16).padStart(2, "0");
+  return hex;
 }
 
 // PDF content streams are Latin-1 by definition, so a byte-wise decode keeps
