@@ -6,7 +6,7 @@ export default function NotFound() {
     <section className="relative overflow-hidden bg-cloud">
       <div className="pointer-events-none absolute inset-0 bg-grid mask-radial opacity-60" aria-hidden />
       <div className="wrap relative flex min-h-[60vh] flex-col items-center justify-center py-24 text-center">
-        <span className="grid h-16 w-16 place-items-center rounded-3xl bg-white text-brand-600 shadow-soft ring-1 ring-line">
+        <span className="grid h-16 w-16 place-items-center rounded-3xl bg-paper text-brand-600 shadow-soft ring-1 ring-line">
           <FileQuestion className="h-7 w-7" aria-hidden />
         </span>
         <p className="mt-8 text-[0.75rem] font-bold uppercase tracking-[0.18em] text-brand-600">404</p>

@@ -10,9 +10,9 @@ const sidebar = docGroups.map((group) => ({
 
 export default function DocsLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="bg-white">
+    <div className="bg-paper">
       <div className="wrap grid gap-10 py-12 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-14 lg:py-16">
-        <aside aria-label="Documentation navigation" className="min-w-0 lg:sticky lg:top-24 lg:self-start lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto lg:pr-2">
+        <aside aria-label="Documentation navigation" className="min-w-0 lg:sticky lg:top-24 lg:self-start lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto lg:pe-2">
           <p className="flex items-center gap-2 text-[0.72rem] font-bold uppercase tracking-[0.16em] text-brand-600">
             <BookOpen className="h-3.5 w-3.5" aria-hidden />
             Documentation

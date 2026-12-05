@@ -89,7 +89,7 @@ export default function SecurityPage() {
         <section className="grid gap-4 lg:grid-cols-3">
           {layers.map((layer, i) => (
             <Reveal key={layer.title} delay={i * 80} className="h-full">
-              <article className="h-full rounded-card border border-line bg-white p-7 shadow-soft">
+              <article className="h-full rounded-card border border-line bg-paper p-7 shadow-soft">
                 <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-100">
                   <layer.icon className="h-5 w-5" aria-hidden />
                 </span>
@@ -109,7 +109,7 @@ export default function SecurityPage() {
           />
           <Reveal className="mt-10 overflow-hidden rounded-card border border-line bg-cloud p-6 sm:p-10">
             <div className="grid items-stretch gap-4 lg:grid-cols-[1fr_auto_1.4fr_auto_1fr]">
-              <div className="rounded-2xl border border-line bg-white p-5">
+              <div className="rounded-2xl border border-line bg-paper p-5">
                 <p className="text-[0.7rem] font-bold uppercase tracking-wide text-ink-400">Your device</p>
                 <p className="mt-2 font-display text-[1.05rem] font-bold text-ink-900">A PDF on disk</p>
                 <p className="mt-1 text-[0.82rem] text-ink-500">Downloads, Documents, a share sheet on Android, or a file picker in the browser.</p>
@@ -117,7 +117,7 @@ export default function SecurityPage() {
               <div className="hidden items-center justify-center lg:flex" aria-hidden>
                 <ArrowRight className="h-5 w-5 text-ink-300" />
               </div>
-              <div className="rounded-2xl border border-brand-200 bg-white p-5 shadow-[0_0_0_4px_rgba(106,99,247,0.06)]">
+              <div className="rounded-2xl border border-brand-200 bg-paper p-5 shadow-[0_0_0_4px_rgba(106,99,247,0.06)]">
                 <p className="text-[0.7rem] font-bold uppercase tracking-wide text-brand-600">Still on your device</p>
                 <p className="mt-2 font-display text-[1.05rem] font-bold text-ink-900">PDFCut engines</p>
                 <div className="mt-3 flex flex-wrap gap-1.5">
@@ -132,13 +132,13 @@ export default function SecurityPage() {
               <div className="hidden items-center justify-center lg:flex" aria-hidden>
                 <ArrowRight className="h-5 w-5 text-ink-300" />
               </div>
-              <div className="rounded-2xl border border-line bg-white p-5">
-                <p className="text-[0.7rem] font-bold uppercase tracking-wide text-mint-700">Back to you</p>
+              <div className="rounded-2xl border border-line bg-paper p-5">
+                <p className="text-[0.7rem] font-bold uppercase tracking-wide text-mint-600 dark:text-mint-500">Back to you</p>
                 <p className="mt-2 font-display text-[1.05rem] font-bold text-ink-900">The result</p>
                 <p className="mt-1 text-[0.82rem] text-ink-500">Saved where you choose: Downloads, Documents/PDFCut, or a picker.</p>
               </div>
             </div>
-            <div className="mt-6 flex items-center justify-center gap-3 rounded-xl border border-dashed border-ink-200 bg-white/60 px-4 py-3">
+            <div className="mt-6 flex items-center justify-center gap-3 rounded-xl border border-dashed border-ink-200 bg-paper/85 px-4 py-3">
               <Cross className="h-4 w-4 text-ink-300" aria-hidden />
               <p className="text-[0.8rem] font-medium text-ink-400">No document upload · no processing server · no queue · no retention</p>
             </div>
@@ -151,7 +151,7 @@ export default function SecurityPage() {
           <div className="mt-10 grid gap-4 sm:grid-cols-2">
             {encryption.map(([title, body]) => (
               <Reveal key={title} className="h-full">
-                <div className="flex h-full gap-4 rounded-2xl border border-line bg-white p-6">
+                <div className="flex h-full gap-4 rounded-2xl border border-line bg-paper p-6">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-mint-50 text-mint-700 ring-1 ring-inset ring-mint-100">
                     <KeyRound className="h-[1.1rem] w-[1.1rem]" aria-hidden />
                   </span>
@@ -175,7 +175,7 @@ export default function SecurityPage() {
         <section className="mt-24 grid gap-10 lg:grid-cols-2">
           <div>
             <SectionHeading eyebrow="On your device" title="What PDFCut stores, and where" />
-            <div className="mt-8 divide-y divide-line overflow-hidden rounded-card border border-line bg-white">
+            <div className="mt-8 divide-y divide-line overflow-hidden rounded-card border border-line bg-paper">
               {stored.map((item) => (
                 <div key={item.label} className="p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -197,7 +197,7 @@ export default function SecurityPage() {
 
           <div>
             <SectionHeading eyebrow="Not collected" title="What is never gathered" />
-            <ul className="mt-8 space-y-3 rounded-card border border-line bg-white p-6">
+            <ul className="mt-8 space-y-3 rounded-card border border-line bg-paper p-6">
               {notCollected.map((item) => (
                 <li key={item} className="flex items-start gap-3 text-[0.92rem] text-ink-700">
                   <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-mint-50 text-mint-700 ring-1 ring-inset ring-mint-100">
@@ -219,8 +219,8 @@ export default function SecurityPage() {
         {/* Third parties */}
         <section className="mt-24">
           <SectionHeading eyebrow="Third parties" title="The complete list" lede="PDFCut does not sell, share or transfer data, because it does not collect any. These are the only external components involved." />
-          <div className="mt-8 overflow-hidden rounded-card border border-line bg-white shadow-soft">
-            <table className="w-full border-collapse text-left text-[0.88rem]">
+          <div className="mt-8 overflow-hidden rounded-card border border-line bg-paper shadow-soft">
+            <table className="w-full border-collapse text-start text-[0.88rem]">
               <thead className="bg-cloud">
                 <tr className="border-b border-line">
                   <th className="px-6 py-3 text-[0.72rem] font-bold uppercase tracking-wide text-ink-500">Component</th>
@@ -250,7 +250,7 @@ export default function SecurityPage() {
         </section>
 
         {/* Verifiable claims */}
-        <section className="mt-24 rounded-card bg-ink-950 p-8 text-white sm:p-12">
+        <section className="mt-24 rounded-card band p-8 text-white sm:p-12">
           <h2 className="font-display text-2xl font-extrabold sm:text-3xl">Three ways to check this yourself</h2>
           <div className="mt-8 grid gap-6 sm:grid-cols-3">
             {[
@@ -261,21 +261,21 @@ export default function SecurityPage() {
               <div key={title} className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
                 <Check className="h-4 w-4 text-mint-500" aria-hidden />
                 <h3 className="mt-3 text-[0.98rem] font-bold">{title}</h3>
-                <p className="mt-1.5 text-[0.85rem] leading-relaxed text-ink-300">{body}</p>
+                <p className="mt-1.5 text-[0.85rem] leading-relaxed band-muted">{body}</p>
               </div>
             ))}
           </div>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
               href="/legal/privacy"
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-[0.9rem] font-semibold text-ink-950 hover:bg-ink-100"
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-[0.9rem] font-semibold text-[#070a14] hover:bg-white/90"
             >
               Read the privacy policy
-              <ArrowRight className="h-4 w-4" aria-hidden />
+              <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden />
             </Link>
             <Link
               href="/docs/security"
-              className="inline-flex h-11 items-center rounded-full border border-white/15 px-5 text-[0.9rem] font-semibold text-white hover:bg-white/10"
+              className="inline-flex h-11 items-center rounded-full border border-white/15 px-5 text-[0.9rem] font-semibold text-white hover:bg-white/[0.06]"
             >
               Security documentation
             </Link>

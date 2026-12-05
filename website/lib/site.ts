@@ -47,7 +47,7 @@ export const platforms: PlatformInfo[] = [
     icon: "windows",
     artifact: "PDFCut-Setup-1.0.0.exe",
     buildUrl: "https://github.com/haqueshahida3-cloud/PDFCut/actions/workflows/build-windows.yml",
-    note: "Run the installer; it adds Start menu and desktop shortcuts and an uninstaller. The .appx is for Microsoft Store distribution and sideloading with a trusted certificate.",
+    note: "Run the installer; it adds Start menu and desktop shortcuts and an uninstaller. The appx package is for Microsoft Store distribution and sideloading with a trusted certificate",
     status: "stable",
   },
   {
@@ -59,7 +59,7 @@ export const platforms: PlatformInfo[] = [
     icon: "android",
     artifact: "PDFCut-Android-debug.apk",
     buildUrl: "https://github.com/haqueshahida3-cloud/PDFCut/actions/workflows/build-android.yml",
-    note: "Download the APK from the latest GitHub Actions run, allow installs from your browser, then open it. A store-signed release (AAB) needs a signing key before it can ship on Google Play.",
+    note: "Download the APK from the latest GitHub Actions run, allow installs from your browser, then open it. A store-signed release (AAB) needs a signing key before it can ship on Google Play",
     status: "preview",
   },
   {
@@ -71,7 +71,7 @@ export const platforms: PlatformInfo[] = [
     icon: "globe",
     artifact: "PDFCut-Web",
     buildUrl: "/docs/install-web",
-    note: "The web build is fully client-side. Files are read and written in the tab; nothing is sent to a server. Install it from GitHub Pages or self-host the static build.",
+    note: "The web build is fully client-side. Files are read and written in the tab; nothing is sent to a server. Install it from GitHub Pages or self-host the static build",
     status: "preview",
   },
   {
@@ -79,11 +79,11 @@ export const platforms: PlatformInfo[] = [
     name: "Linux",
     short: "Debian and Ubuntu package, plus a portable AppImage",
     requirement: "Debian 12+, Ubuntu 22.04+ (amd64)",
-    formats: ".deb and AppImage, with a pdfcut command line",
+    formats: "deb package and AppImage, with a pdfcut command line",
     icon: "linux",
     artifact: "pdfcut_1.0.0_amd64.deb",
     buildUrl: "/docs/install-linux",
-    note: "apt install ./pdfcut_1.0.0_amd64.deb pulls in qpdf, poppler-utils and tesseract-ocr. Build it from source with npm run dist.",
+    note: "Installing the deb package pulls in qpdf, poppler-utils and tesseract-ocr. Build it from source with npm run dist",
     status: "stable",
   },
 ];

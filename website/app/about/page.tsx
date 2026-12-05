@@ -96,7 +96,7 @@ export default function AboutPage() {
                 href={site.repo}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="inline-flex h-11 items-center gap-2 rounded-full bg-ink-950 px-5 text-[0.9rem] font-semibold text-white transition-colors hover:bg-ink-800"
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-ink-950 px-5 text-[0.9rem] font-semibold text-white transition-colors hover:bg-ink-800 [[data-mode='dark']_&]:bg-white [[data-mode='dark']_&]:text-[#070a14] [[data-mode='amoled']_&]:bg-white [[data-mode='amoled']_&]:text-[#070a14]"
               >
                 <GithubIcon className="h-4 w-4" aria-hidden />
                 Browse the source
@@ -106,7 +106,7 @@ export default function AboutPage() {
                 className="inline-flex h-11 items-center gap-2 rounded-full border border-line px-5 text-[0.9rem] font-semibold text-ink-800 transition-colors hover:bg-cloud"
               >
                 Read the docs
-                <ArrowRight className="h-4 w-4" aria-hidden />
+                <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden />
               </Link>
             </div>
           </div>
@@ -130,7 +130,7 @@ export default function AboutPage() {
           <div className="mt-10 grid gap-4 sm:grid-cols-3">
             {principles.map((p, i) => (
               <Reveal key={p.title} delay={i * 70} className="h-full">
-                <article className="h-full rounded-card border border-line bg-white p-7 shadow-soft">
+                <article className="h-full rounded-card border border-line bg-paper p-7 shadow-soft">
                   <span className="grid h-11 w-11 place-items-center rounded-2xl bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-100">
                     <p.icon className="h-5 w-5" aria-hidden />
                   </span>
@@ -144,7 +144,7 @@ export default function AboutPage() {
 
         <section className="mt-24 grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
           <SectionHeading eyebrow="Under the hood" title="What it is made of" lede="No exotic dependencies and no hidden services — everything is a well-known open-source library." />
-          <div className="divide-y divide-line overflow-hidden rounded-card border border-line bg-white">
+          <div className="divide-y divide-line overflow-hidden rounded-card border border-line bg-paper">
             {stack.map(([label, detail]) => (
               <div key={label} className="grid gap-1 px-6 py-4 sm:grid-cols-[10rem_1fr] sm:gap-4">
                 <dt className="text-[0.82rem] font-bold uppercase tracking-wide text-ink-400">{label}</dt>
@@ -159,7 +159,7 @@ export default function AboutPage() {
           <div className="mt-10 space-y-6">
             {changelog.map((release) => (
               <Reveal key={release.version}>
-                <article className="rounded-card border border-line bg-white p-7 shadow-soft">
+                <article className="rounded-card border border-line bg-paper p-7 shadow-soft">
                   <div className="flex flex-wrap items-center gap-3">
                     <h3 className="font-display text-xl font-extrabold text-ink-900">Version {release.version}</h3>
                     <span className="rounded-full bg-brand-50 px-3 py-1 text-[0.72rem] font-bold uppercase tracking-wide text-brand-700">
@@ -200,7 +200,7 @@ export default function AboutPage() {
               href={`${site.repo}/blob/main/docs/STATUS.md`}
               target="_blank"
               rel="noreferrer noopener"
-              className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-white px-5 text-[0.9rem] font-semibold text-ink-800 transition-colors hover:bg-cloud"
+              className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-paper px-5 text-[0.9rem] font-semibold text-ink-800 transition-colors hover:bg-cloud"
             >
               Read the status report
             </a>

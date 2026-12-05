@@ -11,7 +11,7 @@ export function DocNav({ slug, title }: { slug: string; title: string }) {
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`-ml-px block border-l-2 py-1.5 pl-3 text-[0.855rem] leading-snug transition-colors ${
+      className={`-ms-px block border-s-2 py-1.5 ps-3 text-[0.855rem] leading-snug transition-colors ${
         active
           ? "border-brand-500 font-semibold text-brand-700"
           : "border-transparent text-ink-500 hover:border-ink-200 hover:text-ink-900"
@@ -31,7 +31,7 @@ export function TocNav({ sections }: { sections: { id: string; title: string }[]
           <li key={section.id}>
             <a
               href={`#${section.id}`}
-              className="-ml-px block border-l-2 border-transparent py-0.5 pl-3 text-[0.8rem] leading-snug text-ink-500 transition-colors hover:border-ink-200 hover:text-ink-900"
+              className="-ms-px block border-s-2 border-transparent py-0.5 ps-3 text-[0.8rem] leading-snug text-ink-500 transition-colors hover:border-ink-200 hover:text-ink-900"
             >
               {section.title}
             </a>

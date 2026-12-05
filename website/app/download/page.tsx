@@ -32,7 +32,7 @@ export default function DownloadPage() {
           <p>
             One app, one privacy model, four builds. The Windows and Android packages are produced by GitHub Actions in
             the <a className="font-semibold text-brand-700 underline decoration-brand-200 underline-offset-2" href={site.repo} target="_blank" rel="noreferrer noopener">project repository</a>; Linux is built from source with{" "}
-            <code className="rounded bg-white px-1.5 py-0.5 text-[0.85em] shadow-[0_0_0_1px_var(--color-line)]">npm run dist</code>.
+            <code className="rounded bg-paper px-1.5 py-0.5 text-[0.85em] shadow-[0_0_0_1px_var(--color-line)]">npm run dist</code><span aria-hidden>.</span>
           </p>
         }
       >
@@ -59,16 +59,16 @@ export default function DownloadPage() {
             const steps = buildSteps[platform.id];
             return (
               <Reveal key={platform.id} delay={index * 60}>
-                <article id={platform.id} className="scroll-mt-28 overflow-hidden rounded-card border border-line bg-white shadow-soft">
+                <article id={platform.id} className="scroll-mt-28 overflow-hidden rounded-card border border-line bg-paper shadow-soft">
                   <div className="grid lg:grid-cols-[1.25fr_1fr]">
                     <div className="p-7 sm:p-9">
                       <div className="flex flex-wrap items-center gap-3">
-                        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-ink-950 text-white">
+                        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#070a14] text-white">
                           <Icon className="h-5 w-5" aria-hidden />
                         </span>
                         <div>
                           <h2 className="font-display text-[1.45rem] font-extrabold text-ink-900">{platform.name}</h2>
-                          <p className="text-[0.85rem] text-ink-400">{platform.formats}</p>
+                          <p className="text-[0.85rem] text-ink-500">{platform.formats}</p>
                         </div>
                         <span
                           className={`ms-auto rounded-full px-3 py-1 text-[0.68rem] font-bold uppercase tracking-wide ${
@@ -81,18 +81,20 @@ export default function DownloadPage() {
                         </span>
                       </div>
 
-                      <p className="mt-5 text-[0.97rem] leading-relaxed text-ink-600">{platform.short}.</p>
+                      <p className="mt-5 text-[0.97rem] leading-relaxed text-ink-600">
+                        <bdi>{platform.short}</bdi>
+                      </p>
 
                       <dl className="mt-6 grid gap-4 sm:grid-cols-2">
                         <div className="rounded-xl bg-cloud p-4">
-                          <dt className="flex items-center gap-1.5 text-[0.7rem] font-bold uppercase tracking-wide text-ink-400">
+                          <dt className="flex items-center gap-1.5 text-[0.7rem] font-bold uppercase tracking-wide text-ink-500">
                             <Cpu className="h-3.5 w-3.5" aria-hidden />
                             Requirements
                           </dt>
                           <dd className="mt-1 text-[0.85rem] font-medium text-ink-800">{platform.requirement}</dd>
                         </div>
                         <div className="rounded-xl bg-cloud p-4">
-                          <dt className="flex items-center gap-1.5 text-[0.7rem] font-bold uppercase tracking-wide text-ink-400">
+                          <dt className="flex items-center gap-1.5 text-[0.7rem] font-bold uppercase tracking-wide text-ink-500">
                             <HardDrive className="h-3.5 w-3.5" aria-hidden />
                             File
                           </dt>
@@ -102,7 +104,7 @@ export default function DownloadPage() {
 
                       <p className="mt-5 flex items-start gap-2 text-[0.84rem] leading-relaxed text-ink-500">
                         <Info className="mt-0.5 h-4 w-4 shrink-0 text-ink-400" aria-hidden />
-                        {platform.note}
+                        <bdi>{platform.note}</bdi>
                       </p>
 
                       <div className="mt-6 flex flex-wrap gap-3">
@@ -133,7 +135,7 @@ export default function DownloadPage() {
                       <ol className="mt-4 space-y-3">
                         {steps.map((step, i) => (
                           <li key={step} className="flex gap-3 text-[0.87rem] leading-relaxed text-ink-600">
-                            <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-white text-[0.7rem] font-bold text-brand-700 ring-1 ring-inset ring-line">
+                            <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-paper text-[0.7rem] font-bold text-brand-700 ring-1 ring-inset ring-line">
                               {i + 1}
                             </span>
                             {step}
@@ -154,14 +156,14 @@ export default function DownloadPage() {
             title="Every package can be built from this repository"
             lede="The workflows check out the code, install dependencies, type-check, run the tests and package the app. If you would rather not download a binary from CI, build it locally with the same commands."
           />
-          <Reveal className="mt-8 overflow-hidden rounded-card bg-ink-950 shadow-[0_40px_80px_-30px_rgba(14,12,40,0.6)]">
+          <Reveal className="mt-8 overflow-hidden rounded-card band shadow-[0_40px_80px_-30px_rgba(14,12,40,0.6)]">
             <div className="flex items-center gap-1.5 border-b border-white/8 px-5 py-3" aria-hidden>
               <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
-              <span className="ml-3 text-[0.7rem] font-medium text-ink-400">build from source</span>
+              <span className="ms-3 text-[0.7rem] font-medium text-white/50">build from source</span>
             </div>
-            <pre className="terminal overflow-x-auto px-6 py-5 text-ink-100">
+            <pre className="terminal overflow-x-auto px-6 py-5 text-white/90">
               <code>
                 <span className="tok-dim"># Requirements: Node.js 20+ (24+ for the Android CLI) and npm</span>
                 {"\n"}
@@ -203,7 +205,7 @@ export default function DownloadPage() {
         <section className="mt-20 grid gap-4 sm:grid-cols-2">
           {platformFaq.map((item) => (
             <Reveal key={item.q} className="h-full">
-              <details className="faq group h-full rounded-2xl border border-line bg-white p-6">
+              <details className="faq group h-full rounded-2xl border border-line bg-paper p-6">
                 <summary className="flex items-start justify-between gap-3 text-[0.95rem] font-semibold text-ink-900">
                   {item.q}
                   <span className="faq-plus mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border border-line text-ink-400">

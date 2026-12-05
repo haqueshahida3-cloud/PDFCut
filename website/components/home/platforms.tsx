@@ -1,9 +1,12 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 import { AndroidIcon, GlobeIcon, LinuxIcon, WindowsIcon } from "@/components/icons";
 import { SectionHeading } from "@/components/ui";
 import { Reveal } from "@/components/reveal";
 import { platforms } from "@/lib/site";
+import { usePrefs } from "@/components/providers";
 
 const iconMap = {
   windows: WindowsIcon,
@@ -13,20 +16,21 @@ const iconMap = {
 };
 
 export function Platforms() {
+  const { t } = usePrefs();
   return (
     <section id="platforms" className="border-y border-line bg-cloud py-20 sm:py-28">
       <div className="wrap">
         <SectionHeading
-          eyebrow="One app, four platforms"
-          title="Start where you already work"
-          lede="The same interface and the same engines run on Windows, Android, Linux and in the browser. Your habits, shortcuts and themes carry over."
+          eyebrow={t("platforms.eyebrow")}
+          title={t("platforms.title")}
+          lede={t("platforms.lede")}
           action={
             <Link
               href="/download"
               className="inline-flex items-center gap-2 text-[0.9rem] font-semibold text-brand-700 hover:text-brand-800"
             >
               Download page
-              <ArrowRight className="h-4 w-4" aria-hidden />
+              <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden />
             </Link>
           }
         />
@@ -38,7 +42,7 @@ export function Platforms() {
               <Reveal key={platform.id} delay={i * 70} className="h-full">
                 <Link
                   href={`/download#${platform.id}`}
-                  className="group flex h-full flex-col rounded-card border border-line bg-white p-6 shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-lift"
+                  className="group flex h-full flex-col rounded-card border border-line bg-paper p-6 shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-lift"
                 >
                   <span className="flex items-center justify-between">
                     <span className="grid h-12 w-12 place-items-center rounded-2xl bg-ink-950 text-white transition-transform duration-300 group-hover:scale-105">
