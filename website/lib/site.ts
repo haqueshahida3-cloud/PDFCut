@@ -89,6 +89,7 @@ export const platforms: PlatformInfo[] = [
 ];
 
 export const nav = [
+  { href: "/studio", label: "Tools" },
   { href: "/features", label: "Features" },
   { href: "/security", label: "Privacy" },
   { href: "/download", label: "Download" },
