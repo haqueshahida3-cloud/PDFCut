@@ -134,6 +134,9 @@ const siteStrings: Record<string, Record<string, string>> = {
     "editor.otherToolsNote": "Prefer the app?",
     "editor.appNote": "The desktop build has no memory limit and can edit scans with OCR.",
     "editor.downloadApp": "Download PDFCut",
+    "studio.homeTitle": "Use the tools right now, in this tab",
+    "studio.homeLede": "Twelve PDF tools run in the browser with no install. The file is opened on your machine and never uploaded.",
+    "studio.homeCta": "Open the tools",
   },
   es: {
     "site.features": "Funciones",
@@ -252,6 +255,9 @@ const siteStrings: Record<string, Record<string, string>> = {
     "editor.otherToolsNote": "¿Prefieres la app?",
     "editor.appNote": "La versión de escritorio no tiene límite de memoria y puede editar escaneos con OCR.",
     "editor.downloadApp": "Descargar PDFCut",
+    "studio.homeTitle": "Usa las herramientas ahora, en esta pestaña",
+    "studio.homeLede": "Doce herramientas PDF funcionan en el navegador sin instalar nada. El archivo se abre en tu equipo y nunca se sube.",
+    "studio.homeCta": "Abrir las herramientas",
   },
   fr: {
     "site.features": "Fonctionnalités",
@@ -370,6 +376,9 @@ const siteStrings: Record<string, Record<string, string>> = {
     "editor.otherToolsNote": "Plutôt l’application ?",
     "editor.appNote": "La version bureau n’a pas de limite de mémoire et peut modifier les scans avec OCR.",
     "editor.downloadApp": "Télécharger PDFCut",
+    "studio.homeTitle": "Utilisez les outils ici, dans cet onglet",
+    "studio.homeLede": "Douze outils PDF fonctionnent dans le navigateur, sans installation. Le fichier s’ouvre sur votre machine et n’est jamais envoyé.",
+    "studio.homeCta": "Ouvrir les outils",
   },
   de: {
     "site.features": "Funktionen",
@@ -488,6 +497,9 @@ const siteStrings: Record<string, Record<string, string>> = {
     "editor.otherToolsNote": "Lieber die App?",
     "editor.appNote": "Die Desktop-Version kennt kein Speicherlimit und kann Scans per OCR bearbeiten.",
     "editor.downloadApp": "PDFCut herunterladen",
+    "studio.homeTitle": "Nutze die Werkzeuge jetzt, in diesem Tab",
+    "studio.homeLede": "Zwölf PDF-Werkzeuge laufen im Browser, ohne Installation. Die Datei wird auf deinem Rechner geöffnet und nie hochgeladen.",
+    "studio.homeCta": "Werkzeuge öffnen",
   },
   "zh-CN": {
     "site.features": "功能",
@@ -606,6 +618,9 @@ const siteStrings: Record<string, Record<string, string>> = {
     "editor.otherToolsNote": "更喜欢桌面应用？",
     "editor.appNote": "桌面版没有内存限制，并可用 OCR 编辑扫描件。",
     "editor.downloadApp": "下载 PDFCut",
+    "studio.homeTitle": "现在就在这个标签页里使用工具",
+    "studio.homeLede": "十二个 PDF 工具在浏览器中运行，无需安装。文件在你的电脑上打开，绝不上传。",
+    "studio.homeCta": "打开工具",
   },
   hi: {
     "site.features": "विशेषताएँ",
@@ -724,6 +739,9 @@ const siteStrings: Record<string, Record<string, string>> = {
     "editor.otherToolsNote": "ऐप पसंद है?",
     "editor.appNote": "डेस्कटॉप संस्करण में मेमोरी की सीमा नहीं है और वह OCR से स्कैन संपादित कर सकता है।",
     "editor.downloadApp": "PDFCut डाउनलोड करें",
+    "studio.homeTitle": "टूल अभी इसी टैब में इस्तेमाल करें",
+    "studio.homeLede": "बारह PDF टूल ब्राउज़र में बिना इंस्टॉल चलते हैं। फ़ाइल आपके कंप्यूटर पर खुलती है, कभी अपलोड नहीं होती।",
+    "studio.homeCta": "टूल खोलें",
   },
   bn: {
     "site.features": "বৈশিষ্ট্য",
@@ -842,6 +860,9 @@ const siteStrings: Record<string, Record<string, string>> = {
     "editor.otherToolsNote": "অ্যাপ পছন্দ?",
     "editor.appNote": "ডেস্কটপ সংস্করণে মেমোরির সীমা নেই এবং এটি OCR দিয়ে স্ক্যান সম্পাদনা করতে পারে।",
     "editor.downloadApp": "PDFCut ডাউনলোড করুন",
+    "studio.homeTitle": "টুল এখনই এই ট্যাবেই ব্যবহার করুন",
+    "studio.homeLede": "বারোটি PDF টুল ব্রাউজারে ইনস্টল ছাড়াই চলে। ফাইল আপনার কম্পিউটারে খোলে, কখনো আপলোড হয় না।",
+    "studio.homeCta": "টুল খুলুন",
   },
   ar: {
     "site.features": "المزايا",
@@ -960,6 +981,9 @@ const siteStrings: Record<string, Record<string, string>> = {
     "editor.otherToolsNote": "تفضّل التطبيق؟",
     "editor.appNote": "نسخة سطح المكتب بلا حد للذاكرة ويمكنها تحرير المسوح الضوئية بتقنية OCR.",
     "editor.downloadApp": "تنزيل PDFCut",
+    "studio.homeTitle": "استخدم الأدوات الآن داخل هذا التبويب",
+    "studio.homeLede": "اثنتا عشرة أداة PDF تعمل في المتصفح دون تثبيت. يُفتح الملف على جهازك ولا يُرفع أبدًا.",
+    "studio.homeCta": "افتح الأدوات",
   },
   ur: {
     "site.features": "خصوصیات",
@@ -1078,6 +1102,9 @@ const siteStrings: Record<string, Record<string, string>> = {
     "editor.otherToolsNote": "ایپ پسند ہے؟",
     "editor.appNote": "ڈیسک ٹاپ ورژن میں میموری کی حد نہیں اور یہ OCR سے اسکین میں ترمیم کر سکتا ہے۔",
     "editor.downloadApp": "PDFCut ڈاؤن لوڈ کریں",
+    "studio.homeTitle": "ٹول ابھی اسی ٹیب میں استعمال کریں",
+    "studio.homeLede": "بارہ PDF ٹولز براؤزر میں بغیر انسٹال چلتے ہیں۔ فائل آپ کے کمپیوٹر پر کھلتی ہے، کبھی اپ لوڈ نہیں ہوتی۔",
+    "studio.homeCta": "ٹول کھولیں",
   },
 };
 
