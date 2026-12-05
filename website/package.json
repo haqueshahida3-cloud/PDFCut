@@ -4,18 +4,23 @@
   "private": true,
   "description": "PDFCut marketing and documentation website",
   "scripts": {
-    "dev": "next dev --port 3000",
-    "build": "next build",
+    "dev": "npm run pdf-assets && next dev --port 3000",
+    "build": "npm run pdf-assets && next build",
     "preview": "npx serve out -l 4000",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "assets": "node scripts/make-assets.mjs"
+    "assets": "node scripts/make-assets.mjs",
+    "pdf-assets": "node scripts/copy-pdf-assets.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.0",
     "@fontsource-variable/plus-jakarta-sans": "5.3.0",
+    "@neslinesli93/qpdf-wasm": "^0.3.1",
+    "jszip": "^3.10.2",
     "lucide-react": "1.87.0",
     "next": "16.5.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^5.6.205",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

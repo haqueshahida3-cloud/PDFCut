@@ -1,6 +1,7 @@
 import { Hero } from "@/components/home/hero";
 import { Trust } from "@/components/home/trust";
 import { ToolGrid } from "@/components/home/tool-grid";
+import { StudioStrip } from "@/components/home/studio-strip";
 import { Stats } from "@/components/home/stats";
 import { Platforms } from "@/components/home/platforms";
 import { Showcase } from "@/components/home/showcase";
@@ -14,6 +15,7 @@ export default function HomePage() {
       <Hero />
       <Trust />
       <ToolGrid />
+      <StudioStrip />
       <Stats />
       <Platforms />
       <Showcase />

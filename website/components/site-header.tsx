@@ -58,7 +58,7 @@ export function SiteHeader() {
         <nav aria-label="Main" className="hidden items-center gap-0.5 lg:flex">
           {nav.map((item) => {
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-            const key = { "/features": "site.features", "/security": "site.privacy", "/download": "site.download", "/docs": "site.docs", "/about": "site.about" }[item.href] ?? "";
+            const key = { "/studio": "studio.nav", "/features": "site.features", "/security": "site.privacy", "/download": "site.download", "/docs": "site.docs", "/about": "site.about" }[item.href] ?? "";
             return (
               <Link
                 key={item.href}
@@ -140,7 +140,7 @@ export function SiteHeader() {
         <div id="mobile-nav" className="fixed inset-x-0 top-[4.5rem] z-40 h-[calc(100dvh-4.5rem)] overflow-y-auto bg-paper px-5 pb-10 pt-4 lg:hidden">
           <nav aria-label="Mobile" className="flex flex-col">
             {nav.map((item) => {
-              const key = { "/features": "site.features", "/security": "site.privacy", "/download": "site.download", "/docs": "site.docs", "/about": "site.about" }[item.href] ?? "";
+              const key = { "/studio": "studio.nav", "/features": "site.features", "/security": "site.privacy", "/download": "site.download", "/docs": "site.docs", "/about": "site.about" }[item.href] ?? "";
               return (
                 <Link
                   key={item.href}
