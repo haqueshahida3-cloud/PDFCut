@@ -6,6 +6,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { BackToTop } from "@/components/back-to-top";
 import { PreferencesProvider, ThemeBootstrap } from "@/components/providers";
+import { CommandPalette } from "@/components/command-palette";
 import { site } from "@/lib/site";
 import { canonicalPath } from "@/lib/seo";
 
@@ -74,6 +75,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main id="main">{children}</main>
           <SiteFooter />
           <BackToTop />
+          <CommandPalette />
         </PreferencesProvider>
       </body>
     </html>
