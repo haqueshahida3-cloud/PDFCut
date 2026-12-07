@@ -1,7 +1,7 @@
-# electron-builder configuration. Run: npm run dist   (or npm run dist:deb)
-appId: app.pdfcut.desktop
+# electron-builder configuration. Run: npm run dist   (or npm run dist:deb / npm run dist:appx)
+appId: NAHER.PDFCut
 productName: PDFCut
-copyright: Copyright © 2026 PDFCut contributors
+copyright: Copyright © 2026 NAHER
 publish: null
 asar: true
 npmRebuild: false
@@ -108,6 +108,9 @@ win:
     - target: nsis
       arch:
         - x64
+    - target: appx
+      arch:
+        - x64
   icon: build/icon.ico
   artifactName: "${productName}-Setup-${version}.${ext}"
 
@@ -118,3 +121,15 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: PDFCut
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
+
+appx:
+  identityName: NAHER.PDFCut
+  publisher: CN=8E119CC8-6BE6-4B1F-BFE0-F2432A28428D
+  publisherDisplayName: NAHER
+  displayName: PDFCut
+  backgroundColor: "#6366f1"
+  showNameOnTiles: true
+  artifactName: "${productName}-${version}.${ext}"

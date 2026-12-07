@@ -14,9 +14,9 @@ export const site = {
   issues: "https://github.com/haqueshahida3-cloud/PDFCut/issues",
   discussions: "https://github.com/haqueshahida3-cloud/PDFCut/discussions",
   releases: "https://github.com/haqueshahida3-cloud/PDFCut/releases/latest",
-  appId: "app.pdfcut.desktop",
+  appId: "NAHER.PDFCut",
   license: "PDFCut is free to use. The source is published on GitHub.",
-  email: "dev@pdfcut.local",
+  email: "requirepart@gmail.com",
   setYear: 2026,
 } as const;
 

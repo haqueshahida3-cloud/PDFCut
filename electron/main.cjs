@@ -141,7 +141,7 @@ function createWindow() {
     backgroundColor: '#f4f5f9',
     autoHideMenuBar: true,
     title: 'PDFCut',
-    icon: path.join(ASSETS, 'icon.png'),
+    icon: path.join(ASSETS, process.platform === 'win32' && fs.existsSync(path.join(ASSETS, 'icon.ico')) ? 'icon.ico' : 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -170,7 +170,8 @@ function createWindow() {
 
 function createTray() {
   try {
-    const icon = nativeImage.createFromPath(path.join(ASSETS, 'tray.png'));
+    const trayAsset = process.platform === 'win32' && fs.existsSync(path.join(ASSETS, 'tray.ico')) ? 'tray.ico' : 'tray.png';
+    const icon = nativeImage.createFromPath(path.join(ASSETS, trayAsset));
     if (icon.isEmpty()) return;
     tray = new Tray(icon);
     tray.setToolTip('PDFCut');
@@ -331,6 +332,9 @@ function startGui(args) {
 
   app.whenReady().then(() => {
     app.setName('PDFCut');
+    if (process.platform === 'win32' && !process.windowsStore) {
+      app.setAppUserModelId('NAHER.PDFCut');
+    }
     try {
       app.setDesktopName('pdfcut.desktop');
     } catch {
