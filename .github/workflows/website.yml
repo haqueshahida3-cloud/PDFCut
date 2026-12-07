@@ -11,6 +11,8 @@ on:
     branches: [main, master]
     paths:
       - "website/**"
+      - "PRIVACY.md"
+      - "privacy-policy.html"
       - ".github/workflows/website.yml"
   pull_request:
     branches: [main, master]
@@ -74,8 +76,8 @@ jobs:
 
   deploy:
     needs: build
-    # Only deploy from the default branch, and only when Pages has been enabled.
-    if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    # Deploy on push to the default branch, or on an explicit manual workflow_dispatch run.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
     runs-on: ubuntu-latest
     environment:
       name: github-pages

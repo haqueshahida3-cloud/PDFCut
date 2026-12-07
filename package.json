@@ -19,6 +19,8 @@
     "cli": "tsx scripts/pdfcut.ts",
     "dist": "npm run icons && npm run build && npm run build:electron && electron-builder --linux deb AppImage",
     "dist:deb": "npm run icons && npm run build && npm run build:electron && electron-builder --linux deb",
+    "dist:win": "npm run icons && npm run build && npm run build:electron && electron-builder --win nsis appx --x64 --publish never",
+    "dist:appx": "npm run icons && npm run build && npm run build:electron && electron-builder --win appx --x64 --publish never",
     "locales": "tsx scripts/generate-locales.ts",
     "pretest": "npm run assets",
     "test": "vitest run",
@@ -78,17 +80,7 @@
   },
   "main": "electron/main.cjs",
   "description": "PDFCut - free, private, offline PDF toolkit",
-  "author": "PDFCut Developers <dev@pdfcut.local>",
-  "homepage": "https://pdfcut.local",
-  "desktopName": "pdfcut.desktop",
-  "build": {
-    "appId": "NAHER.PDFCut",
-    "productName": "PDFCut",
-    "appx": {
-      "identityName": "NAHER.PDFCut",
-      "publisher": "CN=8E119CC8-6BE6-4B1F-BFE0-F2432A28428D",
-      "publisherDisplayName": "NAHER",
-      "displayName": "PDFCut"
-    }
-  }
+  "author": "NAHER <requirepart@gmail.com>",
+  "homepage": "https://haqueshahida3-cloud.github.io/PDFCut/",
+  "desktopName": "pdfcut.desktop"
 }
