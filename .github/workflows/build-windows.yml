@@ -113,7 +113,14 @@ jobs:
           $expanded = Join-Path $env:RUNNER_TEMP "pdfcut-appx"
           Copy-Item $appx.FullName $zip -Force
           Expand-Archive -Path $zip -DestinationPath $expanded -Force
-          node scripts/verify-appx.mjs $expanded
+          $output = & node "scripts/verify-appx.mjs" $expanded 2>&1 | Out-String
+          Write-Host $output
+          if ($LASTEXITCODE -ne 0) {
+            # surface the reason as a run annotation so it is visible without downloading logs
+            $reason = (($output -split "`r?`n") | Where-Object { $_ -match 'FAIL|Cannot|rror' } | Select-Object -First 4) -join ' | '
+            Write-Host "::error title=APPX verification failed::$reason"
+            exit 1
+          }
 
       - name: List build output
         shell: pwsh

@@ -135,10 +135,18 @@ check('no SampleAppx placeholder icons', placeholders.length === 0, placeholders
 const referencedPlaceholders = /SampleAppx/i.test(manifest);
 check('manifest does not mention SampleAppx', !referencedPlaceholders);
 
-// --- app.asar
-const asarPath = path.join(packageDir, 'resources', 'app.asar');
-check('resources/app.asar present', existsSync(asarPath), existsSync(asarPath) ? `${(statSync(asarPath).size / 1048576).toFixed(1)} MB` : 'MISSING');
-if (existsSync(asarPath)) {
+// --- app payload. makeappx maps the whole win-unpacked folder under "app\", so the
+// archive lives at app\resources\app.asar and the launcher at app\PDFCut.exe.
+const exePath = path.join(packageDir, 'app', 'PDFCut.exe');
+check('app/PDFCut.exe present', existsSync(exePath), existsSync(exePath) ? `${(statSync(exePath).size / 1048576).toFixed(1)} MB` : 'MISSING');
+
+const asarCandidates = [
+  path.join(packageDir, 'app', 'resources', 'app.asar'),
+  path.join(packageDir, 'resources', 'app.asar'),
+];
+const asarPath = asarCandidates.find((candidate) => existsSync(candidate));
+check('app/resources/app.asar present', asarPath != null, asarPath ? `${(statSync(asarPath).size / 1048576).toFixed(1)} MB at ${path.relative(packageDir, asarPath)}` : 'MISSING');
+if (asarPath != null) {
   const entries = listAsar(asarPath);
   const has = (suffix) => entries.some((e) => e === suffix || e.endsWith(suffix));
   check('app.asar contains dist/index.html', has('/dist/index.html'));
@@ -150,6 +158,12 @@ if (existsSync(asarPath)) {
   check('app.asar has no node_modules', !entries.some((e) => e.includes('/node_modules/')));
   check('app.asar has no unpacked source folders', !entries.some((e) => /^\/(src|website|android|e2e)\//.test(e)));
   console.log(`      app.asar entries: ${entries.length}`);
+}
+
+if (asarPath == null) {
+  console.log(`      package layout: ${readdirSync(packageDir).join(', ')}`);
+  const resources = path.join(packageDir, 'app', 'resources');
+  if (existsSync(resources)) console.log(`      app/resources: ${readdirSync(resources).join(', ')}`);
 }
 
 const appxFiles = allFiles.filter((f) => /\.(appx|msix)$/i.test(f));
