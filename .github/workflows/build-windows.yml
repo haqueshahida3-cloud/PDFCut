@@ -99,6 +99,29 @@ jobs:
       - name: Build Microsoft Store AppX
         run: npx electron-builder --win appx --x64 --publish never
 
+      # Fails the build if the package identity, the version or the tile artwork is wrong,
+      # so a package like the one that failed Policy 10.1.1.11 can never be uploaded again.
+      - name: Verify Microsoft Store package contents
+        shell: pwsh
+        run: |
+          $appx = Get-ChildItem "release" -Filter "*.appx" -File | Select-Object -First 1
+          if (-not $appx) {
+            throw "electron-builder did not produce a .appx file."
+          }
+          Write-Host "Verifying $($appx.Name) ($([math]::Round($appx.Length / 1MB, 1)) MB)"
+          $zip = Join-Path $env:RUNNER_TEMP "pdfcut-appx.zip"
+          $expanded = Join-Path $env:RUNNER_TEMP "pdfcut-appx"
+          Copy-Item $appx.FullName $zip -Force
+          Expand-Archive -Path $zip -DestinationPath $expanded -Force
+          $output = & node "scripts/verify-appx.mjs" $expanded 2>&1 | Out-String
+          Write-Host $output
+          if ($LASTEXITCODE -ne 0) {
+            # surface the reason as a run annotation so it is visible without downloading logs
+            $reason = (($output -split "`r?`n") | Where-Object { $_ -match 'FAIL|Cannot|rror' } | Select-Object -First 4) -join ' | '
+            Write-Host "::error title=APPX verification failed::$reason"
+            exit 1
+          }
+
       - name: List build output
         shell: pwsh
         run: |
