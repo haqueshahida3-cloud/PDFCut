@@ -25,6 +25,7 @@
  */
 import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /**
  * Lists the entries of an Electron asar archive without any dependency.
@@ -71,8 +72,16 @@ const check = (label, condition, detail = '') => {
   }
 };
 
-const projectRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const pkg = JSON.parse(readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
+// fileURLToPath (not url.pathname) so this also works on Windows, where "C:\a\b" would
+// otherwise turn into "/C:/a/b" and every subsequent path would be wrong.
+const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+let pkg;
+try {
+  pkg = JSON.parse(readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
+} catch (error) {
+  console.error(`Cannot read package.json from ${projectRoot}: ${error.message}`);
+  process.exit(2);
+}
 
 const manifestPath = path.join(packageDir, 'AppxManifest.xml');
 check('AppxManifest.xml present', existsSync(manifestPath), manifestPath);
