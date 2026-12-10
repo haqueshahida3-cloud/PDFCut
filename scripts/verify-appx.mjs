@@ -15,9 +15,11 @@
  *   2. Identity Name / Publisher / PublisherDisplayName / DisplayName match the
  *      Microsoft Partner Center registration for PDFCut.
  *   3. Identity Version equals "<package.json version>.0" (the four-part form Microsoft requires).
- *   4. Every `assets\*.png` the manifest references exists inside the package.
- *   5. No electron-builder SampleAppx placeholder asset survived into the package.
- *   6. resources/app.asar exists and contains the built web app, the Electron shell and
+ *   4. TargetDeviceFamily is Windows.Desktop with the declared Windows 10/11 bounds, and the only
+ *      capability is runFullTrust.
+ *   5. Every `assets\*.png` the manifest references exists inside the package.
+ *   6. No electron-builder SampleAppx placeholder asset survived into the package.
+ *   7. resources/app.asar exists and contains the built web app, the Electron shell and
  *      package.json, with no node_modules bloat.
  *
  * Exits with code 1 (and prints FAIL lines) if any check fails, so a broken package can
@@ -109,7 +111,17 @@ check('Publisher is the Partner Center publisher', publisher === 'CN=8E119CC8-6B
 check('PublisherDisplayName is NAHER', publisherDisplayName === 'NAHER', publisherDisplayName);
 check('DisplayName is PDFCut', displayName === 'PDFCut', displayName);
 check(`Identity Version is ${expectedVersion}`, version === expectedVersion, version);
-check('ProcessorArchitecture is set', architecture.length > 0, architecture);
+check('ProcessorArchitecture is x64', architecture === 'x64', architecture);
+
+// --- OS floor / ceiling and capabilities. These are release decisions: changing them requires
+// updating this contract, docs/RELEASE-2.0.md and the Store listing.
+const deviceFamily = (manifest.match(/<TargetDeviceFamily\s[^>]*\/>/) ?? [])[0] ?? '';
+const dfAttr = (name) => (deviceFamily.match(new RegExp(`${name}="([^"]+)"`)) ?? [])[1] ?? '';
+check('TargetDeviceFamily is Windows.Desktop', dfAttr('Name') === 'Windows.Desktop', dfAttr('Name'));
+check('TargetDeviceFamily MinVersion is 10.0.17763.0', dfAttr('MinVersion') === '10.0.17763.0', dfAttr('MinVersion'));
+check('TargetDeviceFamily MaxVersionTested is 10.0.26100.0', dfAttr('MaxVersionTested') === '10.0.26100.0', dfAttr('MaxVersionTested'));
+const capabilities = [...manifest.matchAll(/<Capability\s+Name="([^"]+)"/g)].map((m) => m[1]);
+check('only runFullTrust capability', capabilities.length === 1 && capabilities[0] === 'runFullTrust', capabilities.join(', ') || 'none');
 
 // --- tile / logo assets referenced by the manifest
 const assetRefs = [...new Set([...manifest.matchAll(/assets\\([A-Za-z0-9._-]+\.png)/g)].map((m) => m[1]))];
