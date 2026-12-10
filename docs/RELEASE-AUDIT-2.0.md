@@ -17,7 +17,7 @@ gates were green, identity values are correct, and the Windows workflow builds a
 | H2 — Electron 41.7.1 is EOL | Approved upgrade | **Fixed**: exactly `45.7.0` (Chromium 156, Node 24.22) |
 | M2 — default OS bounds 10.0.14316.0 | Approved 1809 / 24H2 | **Fixed**: `10.0.17763.0` / `10.0.26100.0`, both set |
 | M7 — `verify-appx` did not check bounds/capabilities | Approved | **Fixed**: checks device family, OS bounds, x64, `runFullTrust` only |
-| B2 — no real Windows install/upgrade test | Pending | **Open**; W1 (Windows 10 1809) is a hard gate |
+| B2 — no real Windows install/upgrade test | Pending | **Open** — package builds and verifies (run `48516235366`), runtime W1 is a hard gate |
 | B3 — no Store screenshots | Pending | **Open** |
 | B4 — 1.0.1 state in Partner Center unverifiable here | Pending | **Open** |
 | H1 / H3 / H4 / M1 / M3–M6, M8–M10 | Unchanged | See findings below; none blocks the Store build |

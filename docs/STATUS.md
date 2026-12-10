@@ -15,8 +15,8 @@ this repository produced the result. "Implemented" means the code exists but has
 | OS bounds | Minimum Windows 10 1809 (`10.0.17763.0`); maximum tested Windows 11 24H2 (`10.0.26100.0`) |
 | Store identity | Unchanged: Product ID `9MTH3JPXKRT7`, `NAHER.PDFCut`, publisher `NAHER`, `CN=8E119CC8-6BE6-4B1F-BFE0-F2432A28428D` |
 | Package verification | `verify-appx` checks identity, publisher, version, architecture, OS bounds, capabilities, tiles and asar contents |
-| Windows packages | Built by `.github/workflows/build-windows.yml` on `windows-latest` — **CI result recorded in the 2.0 release PR** |
-| Windows runtime | **PENDING.** No Windows machine is available (development is on Linux Mint). **W1 (Windows 10 1809) is a hard gate before Partner Center submission.** See [RELEASE-2.0.md](RELEASE-2.0.md) |
+| Windows packages | **PASS** — Windows run [48516235366](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/48516235366): NSIS + APPX built; `verify-appx` PASS (`2.0.0.0`, x64, 17763/26100, `runFullTrust`, 50 assets, APPX 167.6 MB) |
+| Windows runtime | **PENDING.** No Windows machine is available (development is on Linux Mint). **W1 (Windows 10 1809) is a hard gate before Partner Center submission.** Exact steps and results: [WINDOWS-TEST-CHECKLIST-2.0.md](WINDOWS-TEST-CHECKLIST-2.0.md) |
 | Partner Center | **Not uploaded, not submitted.** Manual action only, after approval |
 
 ### P1 — Convert: Word, Excel, PowerPoint, EPUB, SVG, rich HTML
@@ -83,6 +83,7 @@ checklist are in [RELEASE-2.0.md](RELEASE-2.0.md).
 | Production build | `npm run build` passes (`dist/index.html` about 2.7 MB, gzip 0.92 MB; `check:budget` passes) |
 | Security audit | Electron 45.7.0 has no open Windows/Linux advisories. `npm audit --omit=dev` reports one high in `pdfjs-dist` 5.6.205; the vulnerable scripting path is not used (no `PDFScriptingManager`, `isEvalSupported: false`, CSP blocks eval). A `pdfjs-dist` 6.x upgrade is a separate approved change. |
 | Android build | Verified on GitHub Actions (`build-android.yml`): `./gradlew assembleDebug` builds and uploads `PDFCut-Android-debug` (~52.8 MB APK); see [Android](#android) |
+| Windows build (2.0) | `windows-latest` run [48516235366](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/48516235366): NSIS + APPX, `verify-appx` PASS. Windows runtime testing is **PENDING** (W1 hard gate) |
 | Packages | `npm run dist` produces `release/pdfcut_1.0.0_amd64.deb` and `release/PDFCut-1.0.0.AppImage` |
 | Installed package (Debian 12 test host) | Installed with `apt install ./…deb`; headless CLI works without a display; GUI opens a PDF and paints pixels; uninstall leaves no launcher link or AppArmor profile |
 
