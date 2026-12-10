@@ -26,7 +26,38 @@ nothing uploaded. Source: `src/lib/convert/` (`model.ts` structure heuristics, `
 | UI | New tab with format picker, per-format fidelity note, SVG resolution, background job with progress, pause and cancel |
 | Bundle | 2,658 kB → 2,698 kB raw (+40 kB), gzip 908 → 920 kB — inside the new budget gate (3,400 kB / 1,150 kB) |
 
-Not claimed: layout cloning, vector text in SVG, or importing Office files into PDF (planned for P2).
+Not claimed: layout cloning, vector text in SVG, or importing Office files into PDF (that is P2, below).
+
+### P2 — Import: Word, Excel, PowerPoint, HTML, Markdown, text → PDF
+
+The reverse direction is hand-written as well: `jszip` unzips the Office package, `xml-parse.ts` is a small
+tolerant XML scanner, and one layout engine draws every format with pdf-lib's standard fonts. **No new runtime
+dependency.** Source: `src/lib/import/` (`xml-parse.ts`, `zip.ts`, `types.ts`, `docx-read.ts`, `xlsx-read.ts`,
+`pptx-read.ts`, `html-read.ts`, `markdown-read.ts`, `layout.ts`, `index.ts`), surfaced as the new
+**Convert → “Office & web → PDF”** tab (`src/tools/Convert.tsx`; the other five tabs are untouched).
+
+| Area | Result |
+|------|--------|
+| Word | `word/document.xml` walked paragraph by paragraph: Title/Heading1-3/quote styles, bold and italic runs, bullet and numbered lists (format from `numbering.xml`, counters, indentation), real tables with header detection, explicit page breaks, `docProps/core.xml` title and author |
+| Excel | One section and table per worksheet; shared strings, inline strings, booleans and error cells; numeric cells stay right-aligned; percent formats (`0.0%`) and date serials (1900 and 1904 epochs) are rendered the way Excel shows them; column widths carry over as hints; sheets are capped at 5,000 rows / 64 columns with a warning |
+| PowerPoint | Slide order from `presentation.xml` + relationships; title placeholders become headings, body placeholders keep their bullet levels, `a:tbl` tables stay tables, group shapes are walked; landscape pages |
+| HTML | Tolerant tokenizer (no DOM): headings, paragraphs, lists, tables (`th`/`thead`), block quotes, `<pre>`, `<br>`, inline `<b>/<strong>/<i>/<em>`, entity decoding; scripts, styles, images and embedded objects are skipped and reported |
+| Markdown / text | Headings, bullet and numbered lists, pipe tables, quotes, fenced code, inline bold/italic/code and links; plain text keeps paragraphs and line breaks |
+| Layout engine | Greedy wrap that preserves run styling, heading keep-together, hanging list indents, quote bars, table pagination with repeated headers, right/centre cell alignment, page numbers, A4/Letter and portrait/landscape, title/author metadata, duplicate title + heading removed |
+| Honest limits | Images, charts, shapes, columns, footnotes, headers/footers, speaker notes and exact fonts are not copied; each reader reports what it skipped, and non-WinAnsi characters are replaced with “?” with a warning instead of failing |
+| Tests | 32 new unit tests (328 total): XML scanner, Word/Excel/PowerPoint fixtures round-tripped through the phase 1 writers, HTML and Markdown parsing, wrapping, column widths, pagination, unicode handling, multi-file import |
+| Real-file check | Files written by `python-docx`, `openpyxl` and `python-pptx` (styles, numbering, merged headers, percentages, dates, formulas, slide placeholders, tables) imported and the resulting pages rendered to images for a visual check; text extraction confirmed headings, bold/italic runs, lists, tables and page order |
+
+Not claimed: layout cloning, embedded images, or old binary formats (`.doc`, `.xls`, `.ppt`).
+
+## Release strategy (2.0)
+
+PDFCut 2.0 targets **Windows 10/11 (x64)** and ships through the **Microsoft Store** (APPX), with an NSIS
+installer for direct installation. Android, Linux and macOS builds are not prepared for 2.0; the 1.x pipelines
+stay in the repository untouched. Store identity (Product ID `9MTH3JPXKRT7`, `NAHER.PDFCut`, publisher
+`NAHER`, `CN=8E119CC8-6BE6-4B1F-BFE0-F2432A28428D`) is locked, 1.0.1 stays published, and 2.0 is prepared as a
+separate `2.0.0.0` update. Nothing is uploaded to Partner Center automatically. Details and the release
+checklist are in [RELEASE-2.0.md](RELEASE-2.0.md).
 
 ## Quality gates
 
@@ -34,7 +65,7 @@ Not claimed: layout cloning, vector text in SVG, or importing Office files into 
 |------|--------|
 | TypeScript (strict) | `npm run typecheck` passes |
 | ESLint 9 | 0 errors, 15 warnings (React Compiler hook rules, tracked, see `eslint.config.js`) |
-| Unit and engine tests (Vitest) | 296 passing, including real OCR, qpdf WebAssembly encryption, Android helpers, and all 210 locale files |
+| Unit and engine tests (Vitest) | 328 passing (15 files), including real OCR, qpdf WebAssembly encryption, OOXML round-trips, Android helpers, and all 210 locale files |
 | End-to-end tests (Playwright, Chromium) | 15 passing: compression, find & replace, automation, form fields, qpdf AES-256 worker encryption, Android phone viewer layout, dashboard, viewer, command palette, theme, RTL, and axe scans of dashboard, viewer and settings |
 | Production build | `npm run build` passes (`dist/index.html` about 2.5 MB) |
 | Android build | Verified on GitHub Actions (`build-android.yml`): `./gradlew assembleDebug` builds and uploads `PDFCut-Android-debug` (~52.8 MB APK); see [Android](#android) |

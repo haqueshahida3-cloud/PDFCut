@@ -1,0 +1,100 @@
+# PDFCut 2.0 — release strategy
+
+This document is the release contract for PDFCut 2.0. It replaces the multi-platform plan that was in place
+for 1.x. Everything else in the 2.0 plan (offline processing, no new runtime dependencies, one PR per phase,
+green gates) still applies.
+
+## 1. Target platform and distribution
+
+| Item | Decision |
+|------|----------|
+| Operating systems | **Windows 10 and Windows 11, x64** only |
+| Primary channel | **Microsoft Store** — `PDFCut-2.0.0.appx` produced by `electron-builder --win appx` |
+| Secondary channel | **NSIS installer** (`PDFCut-Setup-2.0.0.exe`) for direct installation, testing and support |
+| Other platforms | **No** Android, Linux or macOS builds are prepared for 2.0 |
+| Uploads | **Manual only.** Nothing is uploaded or submitted to Partner Center by a workflow, script or agent |
+
+The 1.x Linux (`.deb`, AppImage) and Android (Capacitor) pipelines are left in the repository untouched —
+removing them would break existing users and violate the zero-breaking-change rule — but they are **not**
+part of the 2.0 release and are not run as release gates for it.
+
+## 2. Store identity (must not change)
+
+| Field | Value |
+|-------|-------|
+| Product ID | `9MTH3JPXKRT7` |
+| Package/Identity name | `NAHER.PDFCut` |
+| `appId` | `NAHER.PDFCut` |
+| Display name | `PDFCut` |
+| Publisher display name | `NAHER` |
+| Publisher (CN) | `CN=8E119CC8-6BE6-4B1F-BFE0-F2432A28428D` |
+| Package version | `2.0.0.0` (derived from `package.json` `2.0.0`) |
+
+Sources of truth: `electron-builder.yml` (`appx.identityName`, `appx.publisher`,
+`appx.publisherDisplayName`), `package.json` (`version`), and `scripts/verify-appx.mjs`, which asserts them
+and fails the Windows job when they drift.
+
+## 3. Protecting the published 1.0.1
+
+- PDFCut 1.0.1 stays in the Store exactly as published. 2.0 is prepared as a **separate version update**
+  (`2.0.0.0`) for the same Product ID.
+- No workflow rebuilds, overwrites or re-uploads 1.0.1 artifacts.
+- The 2.0 package uses a new file name and a new version; the previous `.appx` is never reused as input.
+- Store submission remains a deliberate act by the publisher in Partner Center, after the checklist below.
+
+## 4. Build and verification (phase 6)
+
+```bash
+npm ci
+npm run typecheck && npm run lint && npm test
+npm run build && npm run build:electron && npm run check:budget
+npm version 2.0.0 --no-git-tag-version      # phase 6 only, exactly this command
+npm run dist:win                            # NSIS + APPX, --publish never
+```
+
+The GitHub Actions job `.github/workflows/build-windows.yml` performs the same steps on `windows-latest` and
+then:
+
+1. checks every AppX tile asset in `build/appx/` exists,
+2. extracts the generated `.appx` and runs `scripts/verify-appx.mjs` on it,
+3. uploads `PDFCut-Windows-Installer` and `PDFCut-Microsoft-Store` artifacts.
+
+Local verification of a package:
+
+```powershell
+Copy-Item release\PDFCut-2.0.0.appx $env:TEMP\pdfcut.zip
+Expand-Archive $env:TEMP\pdfcut.zip $env:TEMP\pdfcut-appx -Force
+node scripts\verify-appx.mjs $env:TEMP\pdfcut-appx
+```
+
+### Release checklist
+
+| # | Check | How it is verified |
+|---|-------|--------------------|
+| 1 | Identity name, display name, publisher and Product ID | `verify-appx` reads `AppxManifest.xml`; Product ID is confirmed in Partner Center |
+| 2 | Version is `2.0.0.0` | `verify-appx` compares the manifest with `package.json` |
+| 3 | Icons and tiles | 50 assets in `build/appx/` (every required scale and target size) and `build/icon.ico`; `verify-appx` checks the manifest references |
+| 4 | Permissions | Manifest capabilities limited to what the app needs; no microphone, webcam, location or broad file-system capability |
+| 5 | Offline behaviour | Fresh Windows VM with the network adapter disabled: open, convert, OCR, save — all succeed; DevTools network panel shows no requests |
+| 6 | Files stay local | No telemetry, analytics or crash upload code; CSP blocks remote connections |
+| 7 | Install / uninstall | NSIS install, launch, uninstall leaves no service, startup entry or leftover data folder (except the user's documents) |
+| 8 | Memory | Full smoke run on a 4 GB Windows 10 VM; no out-of-memory with a 100+ page PDF |
+| 9 | No automatic submission | No workflow or script calls Partner Center; submission is manual |
+| 10 | 1.0.1 untouched | 1.0.1 package hash/date in Partner Center unchanged |
+
+## 5. Smoke run before submission
+
+Open every tool once with the sample files in `test-results/samples/` (not committed): Viewer, Split, Merge,
+Page editor, Compress, OCR, Extract, Compare, Annotate, Find & replace, Form fields, Watermark & numbers,
+Security, Batch, Automation, Diagnostics, Settings. Then the two conversion directions:
+
+- **PDF → Office & web**: all six formats open in Word / Excel / PowerPoint / a reader / a browser.
+- **Office & web → PDF**: `.docx`, `.xlsx`, `.pptx`, `.html`, `.md` and `.txt` each produce a readable PDF,
+  and a PDF exported by PDFCut imports back with its headings, lists and tables intact.
+
+## 6. What is deliberately not part of 2.0
+
+- Android, Linux or macOS packaging and store listings.
+- Automatic Store submission, staged rollout or flighting.
+- Code signing outside the Store (the Store signs the APPX).
+- Any cloud conversion service; all conversion code is bundled and runs offline.

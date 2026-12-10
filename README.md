@@ -8,6 +8,11 @@ PDFCut is an Electron desktop app (React, Vite, Tailwind CSS, Zustand, Framer Mo
 
 > Feature status, verification results and open items are in [docs/STATUS.md](docs/STATUS.md).
 >
+> **PDFCut 2.0 release target:** Windows 10 and Windows 11 (x64), distributed through the Microsoft Store
+> (APPX), with an NSIS installer for direct installation. Android, Linux and macOS builds are not part of the
+> 2.0 release; the instructions below describe the 1.x pipeline and still work unchanged. See
+> [docs/RELEASE-2.0.md](docs/RELEASE-2.0.md) for identity, packaging and the release checklist.
+>
 > The product website and documentation live in [website/](website/README.md) (Next.js static export, deployed to GitHub Pages by `.github/workflows/website.yml`).
 
 ## Install on Debian / Ubuntu (.deb)
@@ -186,7 +191,7 @@ Before publishing, change the placeholders in `package.json` (`homepage`, `autho
 | Merge | Drag to reorder, page selection per file, a bookmark per file. |
 | Page editor | Rotate, delete, duplicate, insert blank, split in half, crop, drag to reorder, N-up, booklet imposition, paper size. Unlimited undo and redo, autosave and crash recovery. |
 | Compress | Lossless rebuild, raster presets (light / medium / strong), custom quality and resolution, target file size, before/after preview. |
-| Convert | PDF to PNG / JPEG / WebP (ZIP), images to PDF, PDF to text / Markdown / HTML, text or Markdown to PDF. PDFCut 2.0 adds PDF to **Word (.docx)**, **Excel (.xlsx)**, **PowerPoint (.pptx)**, **EPUB 3**, **SVG** and rich **HTML** — written on the device, text-and-structure fidelity, no cloud converter. |
+| Convert | PDF to PNG / JPEG / WebP (ZIP), images to PDF, PDF to text / Markdown / HTML, text or Markdown to PDF. PDFCut 2.0 adds PDF to **Word (.docx)**, **Excel (.xlsx)**, **PowerPoint (.pptx)**, **EPUB 3**, **SVG** and rich **HTML**, plus the reverse direction — **Word, Excel, PowerPoint, HTML, Markdown and text to PDF**. Everything is written on the device with text-and-structure fidelity; no cloud converter, no new dependency. |
 | OCR | Scanned PDFs or images to text and to a searchable PDF (invisible text layer). |
 | Annotate and redact | Highlight, rectangles, ink, text, notes, drawn or typed signatures. Permanent redaction burns boxes into the page pixels. Find and redact by pattern (email, phone, card number, SSN-style IDs, custom regex). |
 | Security | Metadata editor, safe-share copy, AES-256 passwords with permissions, password removal, repair, web optimization. |
@@ -204,7 +209,6 @@ Before publishing, change the placeholders in `package.json` (`homepage`, `autho
 - RPM (Fedora, openSUSE) and pacman (Arch, Manjaro) packages. The `.deb` and AppImage are the supported Linux targets now. electron-builder can produce the others once they are needed.
 - Scanner support (SANE). `libsane1` is declared as a recommended package, but the app does not use it yet.
 - Digital signatures (PKCS#12 signing and verification), PDF/A conversion, link and bookmark editors, auto-deskew, barcode and QR separators, TIFF conversion, embedded image and font extraction.
-- Importing Word, Excel, PowerPoint or HTML into PDF (PDF → Office/EPUB/SVG/HTML export is available; the reverse direction is planned for 2.0 Phase P2).
 - Ghostscript is declared as a dependency for future raster tools. The current compression runs in the app itself and does not call it.
 - Keyboard shortcut remapping, tags and collections, multi-window.
 - Code signing: the `.deb` and AppImage are not signed.
