@@ -125,7 +125,7 @@ jobs:
           # Surface the actual manifest values in the run annotations so the release evidence is
           # visible without downloading the package or the (large) job log.
           $text = Get-Content (Join-Path $expanded "AppxManifest.xml") -Raw
-          $identityTag = [regex]::Match($text, '<Identity[\s\S]*?/>').Value
+          $identityTag = ([regex]::Match($text, '<Identity[\s\S]*?/>').Value -replace '\s+', ' ')
           $dfTag = [regex]::Match($text, '<TargetDeviceFamily[^>]*/>').Value
           $capTags = (([regex]::Matches($text, '<(?:rescap:)?Capability[^>]*/>') | ForEach-Object { $_.Value }) -join ', ')
           $assetCount = (Get-ChildItem (Join-Path $expanded 'assets') -Filter *.png -File).Count
