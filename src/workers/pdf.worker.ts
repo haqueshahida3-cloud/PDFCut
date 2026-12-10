@@ -8,6 +8,7 @@ import { analyzeStructure } from '../lib/pdf/analyze';
 import { structureFacts } from '../lib/pdf/a11y';
 import { createFields, fillFields, flattenForms, inspectForms, type NewField } from '../lib/pdf/forms';
 import { rasterCompress, redactPages, replacePages, type CompressOpts, type NormBox, type ReplaceEdit } from '../lib/pdf/raster-core';
+import { flattenAnnotations, readAnnotations, writeAnnotations, type AnnotationSpec, type WriteOptions } from '../lib/pdf/annotate';
 
 interface Request {
   id: number;
@@ -52,6 +53,9 @@ const handlers: Record<string, (payload: any, ctx: ops.Ctx) => Promise<unknown>>
   'images.pages': (p, c) => ops.imagePages(p.pages, c),
   'text.pdf': (p, c) => ops.textToPdf(p.text, p.opts, c),
   annotate: (p, c) => ops.annotatePdf(p.bytes, p.annots, p.overrides, c),
+  'annotate.write': (p) => writeAnnotations(p.bytes, p.annots as AnnotationSpec[], p.options as WriteOptions),
+  'annotate.flatten': (p) => flattenAnnotations(p.bytes, p.annots as AnnotationSpec[], p.options as WriteOptions),
+  'annotate.read': (p) => readAnnotations(p.bytes),
   'ocr.pdf': (p, c) => ops.searchablePdf(p.pages, c),
   qpdf: (p) => runQpdf(p.bytes, p.args, p.wasmUrl),
   'raster.compress': (p, c) => rasterCompress(p.bytes, p.opts as CompressOpts, c),

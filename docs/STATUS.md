@@ -65,9 +65,9 @@ checklist are in [RELEASE-2.0.md](RELEASE-2.0.md).
 |------|--------|
 | TypeScript (strict) | `npm run typecheck` passes |
 | ESLint 9 | 0 errors, 15 warnings (React Compiler hook rules, tracked, see `eslint.config.js`) |
-| Unit and engine tests (Vitest) | 328 passing (15 files), including real OCR, qpdf WebAssembly encryption, OOXML round-trips, Android helpers, and all 210 locale files |
+| Unit and engine tests (Vitest) | 353 passing (16 files), including real OCR, qpdf WebAssembly encryption, OOXML round-trips, PDF annotation objects and rotation geometry, Android helpers, and all 210 locale files |
 | End-to-end tests (Playwright, Chromium) | 15 passing: compression, find & replace, automation, form fields, qpdf AES-256 worker encryption, Android phone viewer layout, dashboard, viewer, command palette, theme, RTL, and axe scans of dashboard, viewer and settings |
-| Production build | `npm run build` passes (`dist/index.html` about 2.5 MB) |
+| Production build | `npm run build` passes (`dist/index.html` about 2.7 MB, gzip 0.92 MB; `check:budget` passes) |
 | Android build | Verified on GitHub Actions (`build-android.yml`): `./gradlew assembleDebug` builds and uploads `PDFCut-Android-debug` (~52.8 MB APK); see [Android](#android) |
 | Packages | `npm run dist` produces `release/pdfcut_1.0.0_amd64.deb` and `release/PDFCut-1.0.0.AppImage` |
 | Installed package (Debian 12 test host) | Installed with `apt install ./…deb`; headless CLI works without a display; GUI opens a PDF and paints pixels; uninstall leaves no launcher link or AppArmor profile |
@@ -156,9 +156,23 @@ Not verified:
 - The `SystemBars` inset handling (`insetsHandling: 'css'`) and the `viewport-fit=cover` layout were not checked on a device with a notch or gesture bar.
 - Incoming files ("Open with PDFCut", "Share to PDFCut") were not exercised, because that needs the native layer.
 
+### H. Phase 3 (2.0) — real annotations
+
+- Annotation objects (highlight, underline, strikethrough, rectangle, ellipse, line, arrow, ink, free text,
+  comment, external link, image stamp/signature) — verified by 25 unit tests and by rendering the output with
+  PyMuPDF, including a 90°-rotated page.
+- Third-party annotations are preserved and read back. The Viewer renders the file's annotation appearances
+  (read-only) and outlines links; Annotate lists them with dashed outlines and gives them no edit controls.
+  Writes append and never replace them. Verified by unit tests.
+- Flattening is optional and off by default; comments and links stay objects. Verified by unit tests.
+- Redaction on a page that carries third-party annotations is blocked with an explanation rather than
+  deleting those annotations. Implemented; covered by code review, not by an automated test.
+- Not verified: Acrobat, Preview and Edge PDF rendering of every appearance stream, editing our free text in
+  another application, and annotation replies/status. The renderer used for verification was PyMuPDF.
+
 ## Not included in this round
 
-- Layers and a global annotation manager (annotation list across pages).
+- Layers and a global annotation manager (the Annotate tool lists annotations for the current page only).
 - Customizable toolbar.
 - Comparing more than two documents at once.
 - A scheduler inside the desktop window.
