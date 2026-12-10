@@ -120,7 +120,7 @@ const dfAttr = (name) => (deviceFamily.match(new RegExp(`${name}="([^"]+)"`)) ??
 check('TargetDeviceFamily is Windows.Desktop', dfAttr('Name') === 'Windows.Desktop', dfAttr('Name'));
 check('TargetDeviceFamily MinVersion is 10.0.17763.0', dfAttr('MinVersion') === '10.0.17763.0', dfAttr('MinVersion'));
 check('TargetDeviceFamily MaxVersionTested is 10.0.26100.0', dfAttr('MaxVersionTested') === '10.0.26100.0', dfAttr('MaxVersionTested'));
-const capabilities = [...manifest.matchAll(/<Capability\s+Name="([^"]+)"/g)].map((m) => m[1]);
+const capabilities = [...manifest.matchAll(/<(?:[A-Za-z0-9]+:)?Capability\s+Name="([^"]+)"/g)].map((m) => m[1]);
 check('only runFullTrust capability', capabilities.length === 1 && capabilities[0] === 'runFullTrust', capabilities.join(', ') || 'none');
 
 // --- tile / logo assets referenced by the manifest
