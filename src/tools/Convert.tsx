@@ -1,8 +1,10 @@
-// Convert: PDF to PNG/JPEG/WebP (zip), images to PDF, PDF to text/Markdown/HTML, text/Markdown to PDF.
+// Convert: PDF to PNG/JPEG/WebP (zip), images to PDF, PDF to text/Markdown/HTML, text/Markdown to PDF,
+// and (PDFCut 2.0) PDF to Word/Excel/PowerPoint/EPUB/SVG/rich HTML, written locally by lib/convert.
 import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { Button, Card, Dropzone, Field, Input, Segmented, Select } from '../components/ui';
 import { InlineJob, Page, loadPdfFile, outName, readFileBytes, zipFiles } from '../components/Page';
+import { CONVERT_TARGETS, convertPdf, type ConvertTarget } from '../lib/convert';
 import { openPdf, pageText } from '../lib/pdfjs';
 import { errMessage, parseRanges, stripExt } from '../lib/util';
 import { saveOutput } from '../lib/output';
@@ -10,7 +12,7 @@ import { isAndroid } from '../lib/platform';
 import { toast } from '../store/app';
 import { enqueue } from '../store/jobs';
 
-type Tab = 'pdf-images' | 'images-pdf' | 'pdf-text' | 'text-pdf';
+type Tab = 'pdf-images' | 'images-pdf' | 'pdf-text' | 'text-pdf' | 'pdf-office';
 
 function isAbort(e: unknown): boolean {
   return e instanceof Error && e.name === 'AbortError';
@@ -258,7 +260,7 @@ function PdfToText() {
           Extract text
         </Button>
       </div>
-      <p className="text-xs text-muted">Scanned pages have no text layer. Run OCR first. Word, Excel and PowerPoint export needs the desktop engine.</p>
+      <p className="text-xs text-muted">Scanned pages have no text layer. Run OCR first. Word, Excel, PowerPoint, EPUB and SVG exports live in the “PDF → Office & web” tab.</p>
       <InlineJob jobId={jobId} />
     </Card>
   );
@@ -338,12 +340,109 @@ function TextToPdf() {
   );
 }
 
+
+/**
+ * PDF → Word / Excel / PowerPoint / EPUB / SVG / HTML (PDFCut 2.0).
+ * The writers live in `src/lib/convert`: hand-written OOXML/EPUB/SVG on top of jszip, so nothing is
+ * uploaded and no converter binary is shipped. Fidelity is text-and-structure, stated per format below.
+ */
+function PdfToOffice() {
+  const [file, setFile] = useState<File | null>(null);
+  const [target, setTarget] = useState<ConvertTarget>('docx');
+  const [scale, setScale] = useState('2');
+  const [jobId, setJobId] = useState<string | null>(null);
+  const info = CONVERT_TARGETS[target];
+
+  const run = (): void => {
+    if (!file) return;
+    const f = file;
+    const format = target;
+    const formatInfo = CONVERT_TARGETS[format];
+    const j = enqueue(`${f.name} → ${formatInfo.label}`, async (job) => {
+      const bytes = await readFileBytes(f);
+      job.report(0.02, 'Reading the PDF');
+      return convertPdf({
+        bytes,
+        target: format,
+        title: stripExt(f.name),
+        scale: Number(scale) || 2,
+        onProgress: (value, message) => job.report(value, message),
+        checkpoint: () => job.checkpoint(),
+      });
+    });
+    setJobId(j.id);
+    j.promise
+      .then((result) => {
+        void saveOutput(result.data, outName(f.name, '', result.ext), result.mime);
+        toast({
+          kind: 'success',
+          title: `${formatInfo.label} saved`,
+          message: result.zipped ? 'One SVG per page, packed in a zip.' : outName(f.name, '', result.ext),
+        });
+      })
+      .catch((e: unknown) => {
+        if (!isAbort(e)) toast({ kind: 'error', title: 'Conversion failed', message: errMessage(e) });
+      });
+  };
+
+  return (
+    <Card className="space-y-4">
+      {!file ? (
+        <Dropzone
+          accept="application/pdf,.pdf"
+          title="Drop a PDF to convert to an Office or web format"
+          onFiles={(files) => setFile(files[0] ?? null)}
+        />
+      ) : (
+        <div className="flex items-center gap-3 text-sm">
+          <span className="truncate font-medium">{file.name}</span>
+          <Button size="sm" variant="ghost" onClick={() => setFile(null)}>
+            Change
+          </Button>
+        </div>
+      )}
+
+      <Field label="Output format">
+        <Segmented
+          id="office-target"
+          label="Output format"
+          value={target}
+          onChange={setTarget}
+          options={(Object.keys(CONVERT_TARGETS) as ConvertTarget[]).map((key) => ({ value: key, label: CONVERT_TARGETS[key].label }))}
+        />
+      </Field>
+
+      {target === 'svg' && (
+        <Field label="Image resolution" hint="1 = 72 dpi, 2 = 144 dpi, 3 = 216 dpi">
+          <Select value={scale} onChange={(e) => setScale(e.target.value)} aria-label="SVG image resolution">
+            <option value="1">1× (72 dpi)</option>
+            <option value="2">2× (144 dpi)</option>
+            <option value="3">3× (216 dpi)</option>
+            <option value="4">4× (288 dpi)</option>
+          </Select>
+        </Field>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="max-w-xl text-xs text-muted">{info.note}</p>
+        <Button variant="primary" onClick={run} disabled={!file}>
+          Convert to {info.ext.toUpperCase()}
+        </Button>
+      </div>
+      <p className="text-xs text-muted">
+        Everything runs on this device. Scanned pages have no text layer — run OCR first if the export is empty.
+      </p>
+      <InlineJob jobId={jobId} />
+    </Card>
+  );
+}
+
 export default function Convert() {
   const [tab, setTab] = useState<Tab>('pdf-images');
   return (
     <Page
       title="Convert"
-      desc="PDF to images or text, images or text to PDF. Everything runs locally."
+      desc="PDF to images, text, Word, Excel, PowerPoint, EPUB, SVG or HTML — and images or text back to PDF. Everything runs locally."
       icon={<RefreshCw className="h-5 w-5" />}
     >
       <Segmented
@@ -356,12 +455,14 @@ export default function Convert() {
           { value: 'images-pdf', label: 'Images → PDF' },
           { value: 'pdf-text', label: 'PDF → Text / Markdown / HTML' },
           { value: 'text-pdf', label: 'Text / Markdown → PDF' },
+          { value: 'pdf-office', label: 'PDF → Office & web' },
         ]}
       />
       {tab === 'pdf-images' && <PdfToImages />}
       {tab === 'images-pdf' && <ImagesToPdf />}
       {tab === 'pdf-text' && <PdfToText />}
       {tab === 'text-pdf' && <TextToPdf />}
+      {tab === 'pdf-office' && <PdfToOffice />}
     </Page>
   );
 }
