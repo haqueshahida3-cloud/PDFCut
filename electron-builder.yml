@@ -130,6 +130,10 @@ appx:
   publisher: CN=8E119CC8-6BE6-4B1F-BFE0-F2432A28428D
   publisherDisplayName: NAHER
   displayName: PDFCut
+  # Windows 10 1809 (build 17763) is the oldest OS run by Electron 45 / Chromium 156.
+  # MaxVersionTested must be set explicitly: electron-builder falls back to MinVersion otherwise.
+  minVersion: 10.0.17763.0
+  maxVersionTested: 10.0.26100.0
   backgroundColor: "#6366f1"
   showNameOnTiles: true
   artifactName: "${productName}-${version}.${ext}"

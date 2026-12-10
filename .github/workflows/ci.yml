@@ -22,10 +22,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
-    env:
-      # The unit tests never launch Electron; skip the ~100 MB binary download.
-      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
-
     steps:
       - name: Checkout source
         uses: actions/checkout@v4

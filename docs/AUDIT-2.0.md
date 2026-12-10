@@ -3,6 +3,10 @@
 Audit date: 2026-12-07 · Baseline version: **1.0.1** (`AppxManifest 1.0.1.0`) · Branch: `arena/3f42ba18-pdfcut`
 No code was changed by the audit itself; this document records what exists, what is missing and how 2.0 is built.
 
+> **Status update:** Phases 1–3 are implemented and merged. This document is the historical plan; current
+> release status, Windows gates and package verification are in [RELEASE-2.0.md](RELEASE-2.0.md) and
+> [RELEASE-AUDIT-2.0.md](RELEASE-AUDIT-2.0.md).
+
 ## 1. Verified baseline
 
 | Gate | Result |

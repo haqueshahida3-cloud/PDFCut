@@ -8,12 +8,20 @@ PDFCut is an Electron desktop app (React, Vite, Tailwind CSS, Zustand, Framer Mo
 
 > Feature status, verification results and open items are in [docs/STATUS.md](docs/STATUS.md).
 >
-> **PDFCut 2.0 release target:** Windows 10 and Windows 11 (x64), distributed through the Microsoft Store
-> (APPX), with an NSIS installer for direct installation. Android, Linux and macOS builds are not part of the
-> 2.0 release; the instructions below describe the 1.x pipeline and still work unchanged. See
-> [docs/RELEASE-2.0.md](docs/RELEASE-2.0.md) for identity, packaging and the release checklist.
+> **PDFCut 2.0 — prepared for the Microsoft Store:** Windows 10 1809 or later and Windows 11 (x64),
+> Electron 45.7.0, version 2.0.0 (AppX `2.0.0.0`). The Store identity is unchanged and PDFCut 1.0.1 stays
+> published. Windows runtime validation is **pending**; Windows 10 1809 (W1) is a hard gate before
+> submission. Android, Linux and macOS builds are not part of the 2.0 release; the instructions below
+> describe the 1.x pipeline and still work unchanged. See [docs/RELEASE-2.0.md](docs/RELEASE-2.0.md)
+> for identity, packaging and the release checklist.
 >
 > The product website and documentation live in [website/](website/README.md) (Next.js static export, deployed to GitHub Pages by `.github/workflows/website.yml`).
+
+## Install on Windows (2.0)
+
+PDFCut 2.0 is prepared for the Microsoft Store and as an NSIS installer. It requires 64-bit Windows 10
+version 1809 (build 17763) or later, or Windows 11. The Store package is not published yet; the
+release checklist and current status are in [docs/RELEASE-2.0.md](docs/RELEASE-2.0.md).
 
 ## Install on Debian / Ubuntu (.deb)
 
