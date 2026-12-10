@@ -1,10 +1,19 @@
 // Convert: PDF to PNG/JPEG/WebP (zip), images to PDF, PDF to text/Markdown/HTML, text/Markdown to PDF,
-// and (PDFCut 2.0) PDF to Word/Excel/PowerPoint/EPUB/SVG/rich HTML, written locally by lib/convert.
+// (PDFCut 2.0) PDF to Word/Excel/PowerPoint/EPUB/SVG/rich HTML, written locally by lib/convert, and the
+// reverse direction — Word/Excel/PowerPoint/HTML/Markdown/text to PDF — read and laid out by lib/import.
 import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
-import { Button, Card, Dropzone, Field, Input, Segmented, Select } from '../components/ui';
+import { Button, Card, Dropzone, Field, Input, Segmented, Select, Toggle } from '../components/ui';
 import { InlineJob, Page, loadPdfFile, outName, readFileBytes, zipFiles } from '../components/Page';
 import { CONVERT_TARGETS, convertPdf, type ConvertTarget } from '../lib/convert';
+import {
+  IMPORT_ACCEPT,
+  IMPORT_SOURCES,
+  detectImportKind,
+  importToPdf,
+  type ImportInput,
+  type ImportKind,
+} from '../lib/import';
 import { openPdf, pageText } from '../lib/pdfjs';
 import { errMessage, parseRanges, stripExt } from '../lib/util';
 import { saveOutput } from '../lib/output';
@@ -12,7 +21,7 @@ import { isAndroid } from '../lib/platform';
 import { toast } from '../store/app';
 import { enqueue } from '../store/jobs';
 
-type Tab = 'pdf-images' | 'images-pdf' | 'pdf-text' | 'text-pdf' | 'pdf-office';
+type Tab = 'pdf-images' | 'images-pdf' | 'pdf-text' | 'text-pdf' | 'pdf-office' | 'office-pdf';
 
 function isAbort(e: unknown): boolean {
   return e instanceof Error && e.name === 'AbortError';
@@ -437,12 +446,156 @@ function PdfToOffice() {
   );
 }
 
+/**
+ * Word / Excel / PowerPoint / HTML / Markdown / text → PDF (PDFCut 2.0).
+ * The readers live in `src/lib/import`: OOXML is unzipped with jszip and parsed by hand, then the shared
+ * layout engine draws real, selectable PDF text. Nothing is uploaded and no converter binary is shipped.
+ */
+function OfficeToPdf() {
+  const [files, setFiles] = useState<File[]>([]);
+  const [paper, setPaper] = useState<'a4' | 'letter'>('a4');
+  const [pageNumbers, setPageNumbers] = useState(true);
+  const [serif, setSerif] = useState(false);
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [notes, setNotes] = useState<string[]>([]);
+
+  const addFiles = (incoming: File[]): void => {
+    setFiles((previous) => [...previous, ...incoming]);
+    setNotes([]);
+  };
+
+  const run = (): void => {
+    if (files.length === 0) return;
+    const list = files;
+    const j = enqueue(list.length === 1 ? `${list[0].name} → PDF` : `Import ${list.length} documents to PDF`, async (job) => {
+      const inputs: ImportInput[] = [];
+      for (const [index, file] of list.entries()) {
+        await job.checkpoint();
+        const kind = detectImportKind(file.name);
+        if (!kind) throw new Error(`“${file.name}” is not a supported document type.`);
+        job.report((index / list.length) * 0.15, `Reading ${file.name}`);
+        inputs.push({ name: file.name, kind, bytes: await readFileBytes(file) });
+      }
+      return importToPdf({
+        files: inputs,
+        paper,
+        pageNumbers,
+        serif,
+        onProgress: (value, message) => job.report(0.15 + value * 0.85, message),
+        checkpoint: () => job.checkpoint(),
+      });
+    });
+    setJobId(j.id);
+    setNotes([]);
+    j.promise
+      .then((result) => {
+        const suffix = list.length > 1 ? `-and-${list.length - 1}-more` : '';
+        void saveOutput(result.bytes, outName(list[0].name, suffix, 'pdf'), 'application/pdf');
+        setNotes(result.warnings);
+        toast({
+          kind: 'success',
+          title: 'PDF created',
+          message: `${result.pages} page${result.pages === 1 ? '' : 's'} from ${list.length} document${list.length === 1 ? '' : 's'}`,
+        });
+      })
+      .catch((e: unknown) => {
+        if (!isAbort(e)) toast({ kind: 'error', title: 'Could not create the PDF', message: errMessage(e) });
+      });
+  };
+
+  return (
+    <Card className="space-y-4">
+      <Dropzone
+        multiple
+        accept={IMPORT_ACCEPT}
+        title="Drop Word, Excel, PowerPoint, HTML, Markdown or text files"
+        hint={
+          files.length
+            ? `${files.length} file${files.length === 1 ? '' : 's'} selected. Each file starts on a new page.`
+            : 'Word (.docx), Excel (.xlsx), PowerPoint (.pptx), HTML, Markdown and plain text. Each file becomes one section of the PDF.'
+        }
+        onFiles={addFiles}
+        compact
+      />
+
+      {files.length > 0 && (
+        <ul className="space-y-1 text-sm" aria-label="Selected documents">
+          {files.map((file, index) => {
+            const kind: ImportKind | null = detectImportKind(file.name);
+            return (
+              <li key={`${file.name}-${index}`} className="flex items-center gap-2">
+                <span className="truncate font-medium">{file.name}</span>
+                <span
+                  className={
+                    kind
+                      ? 'shrink-0 rounded-full bg-line/60 px-2 py-0.5 text-xs text-muted'
+                      : 'shrink-0 rounded-full bg-red-500/10 px-2 py-0.5 text-xs font-semibold text-red-600'
+                  }
+                >
+                  {kind ? IMPORT_SOURCES[kind].label : 'Not supported'}
+                </span>
+                <Button size="sm" variant="ghost" onClick={() => setFiles((previous) => previous.filter((_, k) => k !== index))}>
+                  Remove
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end gap-4">
+          <Field label="Paper size">
+            <Select value={paper} onChange={(e) => setPaper(e.target.value as 'a4' | 'letter')} aria-label="Paper size">
+              <option value="a4">A4</option>
+              <option value="letter">Letter</option>
+            </Select>
+          </Field>
+          <label className="flex items-center gap-2 pb-1 text-sm">
+            <Toggle checked={pageNumbers} onChange={setPageNumbers} label="Add page numbers" />
+            Page numbers
+          </label>
+          <label className="flex items-center gap-2 pb-1 text-sm">
+            <Toggle checked={serif} onChange={setSerif} label="Use a serif typeface" />
+            Serif typeface
+          </label>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="ghost" onClick={() => setFiles([])} disabled={files.length === 0}>
+            Clear
+          </Button>
+          <Button variant="primary" onClick={run} disabled={files.length === 0}>
+            Create PDF
+          </Button>
+        </div>
+      </div>
+
+      <p className="text-xs text-muted">
+        Documents are read on this device and typeset with PDFCut’s own layout engine. Text, headings, lists,
+        tables and page order are kept; images, charts, columns and the exact fonts are not copied. Presentations
+        use landscape pages. Old binary formats (.doc, .xls, .ppt) are not supported — save them as the newer
+        format first.
+      </p>
+
+      {notes.length > 0 && (
+        <ul className="space-y-1 rounded-xl bg-amber-500/10 p-3 text-xs" aria-label="Conversion notes">
+          {notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      )}
+      <InlineJob jobId={jobId} />
+    </Card>
+  );
+}
+
+
 export default function Convert() {
   const [tab, setTab] = useState<Tab>('pdf-images');
   return (
     <Page
       title="Convert"
-      desc="PDF to images, text, Word, Excel, PowerPoint, EPUB, SVG or HTML — and images or text back to PDF. Everything runs locally."
+      desc="PDF to images, text, Word, Excel, PowerPoint, EPUB, SVG or HTML — and Word, Excel, PowerPoint, HTML, Markdown, images or text back to PDF. Everything runs locally."
       icon={<RefreshCw className="h-5 w-5" />}
     >
       <Segmented
@@ -456,6 +609,7 @@ export default function Convert() {
           { value: 'pdf-text', label: 'PDF → Text / Markdown / HTML' },
           { value: 'text-pdf', label: 'Text / Markdown → PDF' },
           { value: 'pdf-office', label: 'PDF → Office & web' },
+          { value: 'office-pdf', label: 'Office & web → PDF' },
         ]}
       />
       {tab === 'pdf-images' && <PdfToImages />}
@@ -463,6 +617,7 @@ export default function Convert() {
       {tab === 'pdf-text' && <PdfToText />}
       {tab === 'text-pdf' && <TextToPdf />}
       {tab === 'pdf-office' && <PdfToOffice />}
+      {tab === 'office-pdf' && <OfficeToPdf />}
     </Page>
   );
 }
