@@ -22,6 +22,7 @@
     "dist:win": "npm run icons && npm run build && npm run build:electron && electron-builder --win nsis appx --x64 --publish never",
     "dist:appx": "npm run icons && npm run build && npm run build:electron && electron-builder --win appx --x64 --publish never",
     "verify:appx": "node scripts/verify-appx.mjs",
+    "check:budget": "node scripts/check-budget.mjs",
     "locales": "tsx scripts/generate-locales.ts",
     "pretest": "npm run assets",
     "test": "vitest run",
