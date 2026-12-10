@@ -49,8 +49,9 @@ the Windows runtime checklist, including the Windows 10 1809 (W1) hard gate.
 - `npm audit --omit=dev` reports one high advisory in `pdfjs-dist` 5.6.205 (PDF.js
   scripting RCE). PDFCut does not create a `PDFScriptingManager`, renders through the
   core API with `isEvalSupported: false`, and its CSP blocks `unsafe-eval`, so the
-  vulnerable path is not reachable through this integration. Upgrading PDF.js to 6.x is
-  a major engine change tracked separately, not part of 2.0.0.
+  vulnerable path is not reachable through this integration. This does **not** fix the
+  advisory; the mitigated risk was temporarily accepted for 2.0.0 on 2026-12-07. A
+  PDF.js 6.x upgrade is assessed separately for 2.0.1.
 
 ### Known limits
 

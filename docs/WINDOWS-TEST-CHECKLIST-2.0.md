@@ -6,6 +6,8 @@ Status: **NOT RUN**. No Windows machine is available; development is on Linux Mi
 Record one row per machine and keep this file updated as tests are executed. Do not submit 2.0 to Partner
 Center until **W1 passes**.
 
+Beginner setup, artifact downloads and W1 arrangement: [WINDOWS-TESTING-GUIDE-2.0.md](WINDOWS-TESTING-GUIDE-2.0.md).
+
 ## 1. Build results (automated, already available)
 
 | Item | Result |
@@ -130,7 +132,8 @@ Use one text PDF (100+ pages), one scanned PDF, one form PDF and one PDF with ex
 
 ## 4. Upgrade test (Store flight)
 
-Do this once, on W1 or W2:
+Do this once, on W2/W3 (Windows 10 22H2 or Windows 11), because **LTSC 2019 has no Microsoft Store**.
+If you have a non-LTSC Windows 10 1809 image with the Store, it can be done there instead.
 
 1. Install **PDFCut 1.0.1 from the Microsoft Store** with the publisher account.
 2. In Partner Center, create a **package flight** for the 2.0 submission and add the test account.

@@ -112,8 +112,9 @@ node scripts\verify-appx.mjs $env:TEMP\pdfcut-appx
 full viewer) with no blocking CSP. PDFCut never creates a `PDFScriptingManager`, renders through the
 core API only, sets `isEvalSupported: false`, and the app CSP does not allow `unsafe-eval`. The
 vulnerable path is therefore not reachable through PDFCut's integration, but `npm audit` still flags
-the package. A major upgrade to `pdfjs-dist` 6.x changes a core engine and requires separate approval;
-it is recorded as a post-2.0 security task, not silently bundled into this release.
+the package. **The vulnerability is not fixed.** The publisher accepted this mitigated risk temporarily
+for 2.0.0 on 2026-12-07; a separate [PDF.js 6.x upgrade assessment](PDFJS-6-UPGRADE-ASSESSMENT.md) is
+prepared for a future 2.0.1. It is not bundled into this release.
 
 ### Windows build evidence (run 48516235366)
 
@@ -136,8 +137,9 @@ and asar-content checks.
 install, launch, open a PDF, run one conversion, OCR, annotate and save, and shut down cleanly on a real
 1809/LTSC 2019 machine. The remaining Windows 10/11 rows (22H2, 11 23H2, 11 24H2; 100 %/150 % scaling;
 4 GB RAM; Store-to-Store 1.0.1 → 2.0 upgrade through a package flight) are tracked in
-[WINDOWS-TEST-CHECKLIST-2.0.md](WINDOWS-TEST-CHECKLIST-2.0.md); runtime compatibility background is in
-[ELECTRON-OS-ASSESSMENT-2.0.md](ELECTRON-OS-ASSESSMENT-2.0.md).
+[WINDOWS-TEST-CHECKLIST-2.0.md](WINDOWS-TEST-CHECKLIST-2.0.md). Step-by-step VM setup, artifact download
+instructions and W1 arrangements are in [WINDOWS-TESTING-GUIDE-2.0.md](WINDOWS-TESTING-GUIDE-2.0.md);
+runtime compatibility background is in [ELECTRON-OS-ASSESSMENT-2.0.md](ELECTRON-OS-ASSESSMENT-2.0.md).
 
 Static compatibility is verified from upstream documentation only: Electron 45 supports Windows 10 and
 later, and Chromium 156 supports 1809. **No Windows runtime test has been performed yet.**
