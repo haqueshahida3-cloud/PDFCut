@@ -1,22 +1,73 @@
 // Annotate & redact: highlight, boxes, ink, text, notes and signatures. Redaction burns boxes into the page
 // pixels inside the PDF worker; afterwards the text layer is checked for any text that should be gone.
-import { EyeOff, Highlighter, Pen, PenLine, Redo2, Search, Square, StickyNote, Trash2, Type, Undo2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowUpRight, Circle, EyeOff, Highlighter, ImagePlus, Link2, MessageSquare, Minus, Pen, PenLine, Redo2, Search, Square, Strikethrough, Trash2, Type, Underline, Undo2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { residualCounts } from '../lib/analyzer';
 import { PdfCanvas } from '../components/PdfView';
 import { Button, Card, Dropzone, Field, Input, Modal, Segmented } from '../components/ui';
 import { InlineJob, Page, loadPdfFile, outName } from '../components/Page';
 import { pageText, type PdfDoc } from '../lib/pdfjs';
-import type { AnnotIn } from '../lib/pdf/ops';
+import { annotationId, validateLinkUrl, type AnnotationInfo, type AnnotationSpec } from '../lib/pdf/annotate';
 import type { NormBox } from '../lib/pdf/raster-core';
-import { errMessage, uid } from '../lib/util';
+import { errMessage } from '../lib/util';
 import { useMeasuredWidth } from '../lib/media';
 import { saveOutput } from '../lib/output';
 import { toast } from '../store/app';
 import { enqueue } from '../store/jobs';
 import { cn } from '../utils/cn';
 
-type Tool = 'highlight' | 'rect' | 'ink' | 'text' | 'note' | 'redact' | 'sign';
+type Tool =
+  | 'highlight'
+  | 'underline'
+  | 'strikethrough'
+  | 'rect'
+  | 'ellipse'
+  | 'line'
+  | 'arrow'
+  | 'ink'
+  | 'freetext'
+  | 'comment'
+  | 'link'
+  | 'stamp'
+  | 'redact'
+  | 'sign';
+
+/** Tools that write a real annotation object into the PDF. */
+const OBJECT_TOOL: Record<string, AnnotationSpec['type']> = {
+  highlight: 'highlight',
+  underline: 'underline',
+  strikethrough: 'strikethrough',
+  rect: 'rect',
+  ellipse: 'ellipse',
+  line: 'line',
+  arrow: 'arrow',
+  ink: 'ink',
+  freetext: 'freetext',
+  comment: 'comment',
+  link: 'link',
+  stamp: 'stamp',
+  image: 'stamp',
+};
+
+const MARK_TOOLS = [
+  ['highlight', 'Highlight', Highlighter],
+  ['underline', 'Underline', Underline],
+  ['strikethrough', 'Strikethrough', Strikethrough],
+  ['ink', 'Draw', Pen],
+  ['rect', 'Rectangle', Square],
+  ['ellipse', 'Ellipse', Circle],
+  ['line', 'Line', Minus],
+  ['arrow', 'Arrow', ArrowUpRight],
+] as const;
+
+const OBJECT_TOOLS = [
+  ['freetext', 'Text', Type],
+  ['comment', 'Comment', MessageSquare],
+  ['link', 'Link', Link2],
+  ['stamp', 'Image stamp', ImagePlus],
+  ['sign', 'Signature', PenLine],
+  ['redact', 'Redact', EyeOff],
+] as const;
 
 interface Annot {
   id: string;
@@ -29,7 +80,15 @@ interface Annot {
   color: string;
   text?: string; // for redactions: the matched text, used by the verification step
   points?: number[];
+  url?: string;
+  author?: string;
+  createdAt?: string;
+  opacity?: number;
+  strokeWidth?: number;
   sig?: { bytes: Uint8Array; url: string };
+  stamp?: { bytes: Uint8Array; url: string; kind: 'png' | 'jpg'; aspect: number };
+  /** True when the annotation already exists inside the open PDF. */
+  loaded?: boolean;
 }
 
 const COLORS = ['#fde047', '#f97316', '#ef4444', '#22c55e', '#3b82f6', '#111827'];
@@ -143,6 +202,28 @@ function SignaturePad({ onSave }: { onSave: (bytes: Uint8Array, url: string) => 
   );
 }
 
+function infoToAnnot(info: AnnotationInfo): Annot | null {
+  if (!info.editable || info.type === 'other') return null;
+  return {
+    id: info.id,
+    page: info.page,
+    type: info.type,
+    x: info.x,
+    y: info.y,
+    w: info.w,
+    h: info.h,
+    color: info.color ?? '#fde047',
+    text: info.text,
+    url: info.url,
+    author: info.author,
+    createdAt: info.createdAt,
+    opacity: info.opacity,
+    strokeWidth: info.strokeWidth,
+    points: info.points,
+    loaded: true,
+  };
+}
+
 export default function Annotate() {
   const [file, setFile] = useState<{ name: string; size: number; bytes: Uint8Array; doc: PdfDoc } | null>(null);
   const [page, setPage] = useState(0);
@@ -158,6 +239,20 @@ export default function Annotate() {
   const [patterns, setPatterns] = useState<string[]>(['email', 'phone']);
   const [customRe, setCustomRe] = useState('');
   const [jobId, setJobId] = useState<string | null>(null);
+  const [foreign, setForeign] = useState<AnnotationInfo[]>([]);
+  const [removedIds, setRemovedIds] = useState<string[]>([]);
+  const [author, setAuthor] = useState(() => {
+    try {
+      return localStorage.getItem('pdfcut.annotate.author') ?? 'PDFCut';
+    } catch {
+      return 'PDFCut';
+    }
+  });
+  const [flattenOn, setFlattenOn] = useState(false);
+  const [linkUrl, setLinkUrl] = useState('https://');
+  const [stamp, setStamp] = useState<{ bytes: Uint8Array; url: string; kind: 'png' | 'jpg'; aspect: number } | null>(null);
+  const stampRef = useRef<HTMLInputElement>(null);
+  const loadSeq = useRef(0);
   // The page is drawn at the width of the column it sits in, so it always fits the screen it is on.
   const [measureRef, measured] = useMeasuredWidth();
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -207,9 +302,42 @@ export default function Annotate() {
       setFile({ name: f.name, size: f.size, bytes, doc });
       setHist({ past: [], present: [], future: [] });
       setPage(0);
+      setForeign([]);
+      setRemovedIds([]);
+      const seq = ++loadSeq.current;
+      const reader = enqueue(`Reading annotations in ${f.name}`, async (job) => job.work<AnnotationInfo[]>('annotate.read', { bytes }), { quiet: true });
+      void reader.promise
+        .then((infos) => {
+          if (loadSeq.current !== seq) return;
+          const editable = infos.map(infoToAnnot).filter((a): a is Annot => a !== null);
+          setHist((h) => ({ past: [], present: [...editable, ...h.present], future: [] }));
+          setForeign(infos.filter((i) => !i.editable));
+        })
+        .catch((e: unknown) => {
+          if (e instanceof Error && e.name === 'AbortError') return;
+          toast({ kind: 'error', title: 'Could not read the existing annotations', message: errMessage(e) });
+        });
     } catch (e) {
       toast({ kind: 'error', title: 'Could not open this PDF', message: errMessage(e) });
     }
+  };
+
+  const pickStamp = async (picked: File | undefined): Promise<void> => {
+    if (!picked) return;
+    if (picked.type !== 'image/png' && picked.type !== 'image/jpeg') {
+      toast({ kind: 'error', title: 'Unsupported image', message: 'Choose a PNG or JPEG image for the stamp.' });
+      return;
+    }
+    const bytes = new Uint8Array(await picked.arrayBuffer());
+    const url = URL.createObjectURL(picked);
+    const aspect = await new Promise<number>((resolve) => {
+      const image = new Image();
+      image.onload = () => resolve(image.naturalWidth > 0 && image.naturalHeight > 0 ? image.naturalWidth / image.naturalHeight : 1);
+      image.onerror = () => resolve(1);
+      image.src = url;
+    });
+    setStamp({ bytes, url, kind: picked.type === 'image/png' ? 'png' : 'jpg', aspect });
+    setTool('stamp');
   };
 
   const toNorm = (e: ReactPointerEvent): [number, number] => {
@@ -225,7 +353,17 @@ export default function Annotate() {
         setSigOpen(true);
         return;
       }
-      commit([...annots, { id: uid(), page, type: 'image', x, y, w: 0.24, h: 0.08, color, sig }]);
+      commit([...annots, { id: annotationId(), page, type: 'image', x, y, w: 0.24, h: 0.08, color, sig, opacity: 1, strokeWidth: 2 }]);
+      return;
+    }
+    if (tool === 'stamp') {
+      if (!stamp) {
+        stampRef.current?.click();
+        return;
+      }
+      const w = 0.25;
+      const h = Math.min(0.6, Math.max(0.03, w / (stamp.aspect * ratio)));
+      commit([...annots, { id: annotationId(), page, type: 'stamp', x, y, w, h, color, stamp, opacity: 1, strokeWidth: 2 }]);
       return;
     }
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -251,16 +389,82 @@ export default function Annotate() {
       const ys = draft.points.filter((_, i) => i % 2 === 1);
       const bx = Math.min(...xs);
       const by = Math.min(...ys);
-      commit([...annots, { id: uid(), page, type: 'ink', x: bx, y: by, w: Math.max(...xs) - bx, h: Math.max(...ys) - by, color, points: draft.points }]);
+      commit([...annots, { id: annotationId(), page, type: 'ink', x: bx, y: by, w: Math.max(...xs) - bx, h: Math.max(...ys) - by, color, points: draft.points, opacity: 1, strokeWidth: 2 }]);
+      return;
+    }
+    if (tool === 'line' || tool === 'arrow') {
+      if (Math.hypot(draft.x1 - draft.x0, draft.y1 - draft.y0) < 0.01) return;
+      commit([
+        ...annots,
+        {
+          id: annotationId(),
+          page,
+          type: tool,
+          x,
+          y,
+          w,
+          h,
+          color,
+          points: [draft.x0, draft.y0, draft.x1, draft.y1],
+          opacity: 1,
+          strokeWidth: 2,
+        },
+      ]);
       return;
     }
     const small = w < 0.01 && h < 0.01;
-    if ((tool === 'text' || tool === 'note') && small) {
-      commit([...annots, { id: uid(), page, type: tool, x: draft.x0, y: draft.y0, w: tool === 'note' ? 0.14 : 0.24, h: tool === 'note' ? 0.1 : 0.05, color, text: noteText }]);
+    if (small && (tool === 'freetext' || tool === 'comment' || tool === 'link')) {
+      const defaults = tool === 'comment' ? { w: 0.045, h: 0.032 } : tool === 'link' ? { w: 0.2, h: 0.03 } : { w: 0.26, h: 0.055 };
+      if (tool === 'link') {
+        const url = linkUrl.trim();
+        if (!validateLinkUrl(url)) {
+          toast({ kind: 'error', title: 'Enter a web link', message: 'Links must start with https://, http://, mailto: or tel:.' });
+          return;
+        }
+      }
+      commit([
+        ...annots,
+        {
+          id: annotationId(),
+          page,
+          type: tool,
+          x: draft.x0,
+          y: draft.y0,
+          ...defaults,
+          color,
+          text: tool === 'link' ? undefined : noteText,
+          url: tool === 'link' ? linkUrl.trim() : undefined,
+          opacity: 1,
+          strokeWidth: 2,
+        },
+      ]);
       return;
     }
     if (small) return;
-    commit([...annots, { id: uid(), page, type: tool === 'sign' ? 'image' : (tool as Exclude<Tool, 'sign'>), x, y, w, h, color, text: tool === 'note' || tool === 'text' ? noteText : undefined }]);
+    if (tool === 'link') {
+      const url = linkUrl.trim();
+      if (!validateLinkUrl(url)) {
+        toast({ kind: 'error', title: 'Enter a web link', message: 'Links must start with https://, http://, mailto: or tel:.' });
+        return;
+      }
+    }
+    commit([
+      ...annots,
+      {
+        id: annotationId(),
+        page,
+        type: tool as Annot['type'],
+        x,
+        y,
+        w,
+        h,
+        color,
+        text: tool === 'freetext' || tool === 'comment' ? noteText : undefined,
+        url: tool === 'link' ? linkUrl.trim() : undefined,
+        opacity: tool === 'highlight' ? 0.35 : 1,
+        strokeWidth: 2,
+      },
+    ]);
   };
 
   const findAndRedact = async (): Promise<void> => {
@@ -287,7 +491,7 @@ export default function Annotate() {
           while ((m = re.exec(b.str)) !== null) {
             const len = b.str.length || 1;
             found.push({
-              id: uid(),
+              id: annotationId(),
               page: p - 1,
               type: 'redact',
               text: m[0],
@@ -311,9 +515,27 @@ export default function Annotate() {
   };
 
   const apply = (): void => {
-    if (!file || annots.length === 0) return;
+    if (!file || (annots.length === 0 && removedIds.length === 0)) return;
     const { bytes, name } = file;
     const snapshot = annots;
+    const redactedPages = new Set(snapshot.filter((a) => a.type === 'redact').map((a) => a.page));
+    const doomed = foreign.filter((f) => redactedPages.has(f.page));
+    if (doomed.length > 0) {
+      setPage(doomed[0].page);
+      toast({
+        kind: 'error',
+        title: 'Redaction would remove existing annotations',
+        message: `Page ${doomed[0].page + 1} has ${doomed.length} annotation(s) from another tool. Redaction rebuilds the page, so PDFCut stops here instead of deleting them silently. Save annotations first, or redact a different page.`,
+        duration: 12000,
+      });
+      return;
+    }
+    const invalidLink = snapshot.find((a) => a.type === 'link' && !validateLinkUrl(a.url ?? ''));
+    if (invalidLink) {
+      setPage(invalidLink.page);
+      toast({ kind: 'error', title: 'Enter a web link', message: 'Links must start with https://, http://, mailto: or tel:.' });
+      return;
+    }
     const j = enqueue(`Annotate ${name}`, async (job) => {
       const redactions: Record<number, NormBox[]> = {};
       for (const a of snapshot) {
@@ -325,23 +547,32 @@ export default function Annotate() {
         job.report(0.05, 'Burning redactions into the page pixels');
         base = await job.work<Uint8Array>('raster.redact', { bytes, pages: redactions });
       }
-      const payload: AnnotIn[] = snapshot
+      const payload: AnnotationSpec[] = snapshot
         .filter((a) => a.type !== 'redact')
         .map((a) => ({
+          id: a.id,
           page: a.page,
-          type: a.type === 'image' ? 'image' : (a.type as AnnotIn['type']),
+          type: OBJECT_TOOL[a.type] ?? 'rect',
           x: a.x,
           y: a.y,
           w: a.w,
           h: a.h,
           color: a.color,
-          text: a.text,
+          opacity: a.opacity ?? 1,
+          strokeWidth: a.strokeWidth ?? 2,
+          text: a.type === 'freetext' || a.type === 'comment' ? a.text : undefined,
+          url: a.type === 'link' ? a.url : undefined,
           points: a.points,
-          stroke: 2,
-          image: a.sig ? { bytes: a.sig.bytes, kind: 'png' } : undefined,
+          author: a.author ?? (author.trim() || 'PDFCut'),
+          createdAt: a.createdAt ?? new Date().toISOString(),
+          image: a.type === 'image' && a.sig ? { bytes: a.sig.bytes, kind: 'png' as const } : a.type === 'stamp' && a.stamp ? { bytes: a.stamp.bytes, kind: a.stamp.kind } : undefined,
         }));
-      job.report(0.9, 'Writing annotations');
-      const out = await job.work<Uint8Array>('annotate', { bytes: base, annots: payload, overrides: {} });
+      job.report(0.9, flattenOn ? 'Flattening annotations into the page' : 'Writing annotation objects');
+      const out = await job.work<Uint8Array>(flattenOn ? 'annotate.flatten' : 'annotate.write', {
+        bytes: base,
+        annots: payload,
+        options: { author: author.trim() || 'PDFCut', createdAt: new Date(), removeIds: removedIds },
+      });
       const needles = snapshot.filter((a) => a.type === 'redact' && a.text).map((a) => a.text as string);
       return { out, needles, manual: snapshot.filter((a) => a.type === 'redact' && !a.text).length };
     });
@@ -372,12 +603,82 @@ export default function Annotate() {
     );
   }
 
-  const ink = (a: Annot): ReactNode => {
-    if (a.type !== 'ink' || !a.points) return null;
+  const renderAnnot = (a: Annot): ReactNode => {
+    const box = { left: `${a.x * 100}%`, top: `${a.y * 100}%`, width: `${a.w * 100}%`, height: `${a.h * 100}%` };
+    if (a.type === 'ink' && a.points) {
+      return (
+        <svg key={a.id} className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+          <polyline points={a.points.join(' ')} fill="none" stroke={a.color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+      );
+    }
+    if ((a.type === 'line' || a.type === 'arrow') && a.points && a.points.length >= 4) {
+      const marker = `arrowhead-${a.id}`;
+      return (
+        <svg key={a.id} className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+          {a.type === 'arrow' && (
+            <defs>
+              <marker id={marker} markerWidth="0.04" markerHeight="0.04" refX="0.038" refY="0.02" orient="auto" markerUnits="userSpaceOnUse">
+                <path d="M0,0 L0.04,0.02 L0,0.04 z" fill={a.color} />
+              </marker>
+            </defs>
+          )}
+          <line
+            x1={a.points[0]}
+            y1={a.points[1]}
+            x2={a.points[2]}
+            y2={a.points[3]}
+            stroke={a.color}
+            strokeWidth={2}
+            vectorEffect="non-scaling-stroke"
+            markerEnd={a.type === 'arrow' ? `url(#${marker})` : undefined}
+          />
+        </svg>
+      );
+    }
+    if (a.type === 'image' && a.sig) {
+      return <img key={a.id} src={a.sig.url} alt="Signature" className="pointer-events-none absolute" style={box} />;
+    }
+    if (a.type === 'stamp' && a.stamp) {
+      return <img key={a.id} src={a.stamp.url} alt="Image stamp" className="pointer-events-none absolute" style={box} />;
+    }
+    if (a.type === 'comment') {
+      return (
+        <div key={a.id} title={a.text} className="pointer-events-none absolute flex items-center justify-center rounded-sm border border-yellow-400 bg-yellow-200 shadow" style={box}>
+          <MessageSquare className="h-3/5 w-3/5 text-yellow-700" />
+        </div>
+      );
+    }
+    if (a.type === 'link') {
+      return <div key={a.id} title={a.url} className="pointer-events-none absolute rounded-sm border border-dashed border-sky-500 bg-sky-400/10" style={box} />;
+    }
+    if (a.type === 'freetext') {
+      return (
+        <div key={a.id} title={a.text} className="pointer-events-none absolute overflow-hidden text-[11px] leading-tight" style={box}>
+          <span style={{ color: a.color }}>{a.text}</span>
+        </div>
+      );
+    }
     return (
-      <svg key={a.id} className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
-        <polyline points={a.points.join(' ')} fill="none" stroke={a.color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-      </svg>
+      <div
+        key={a.id}
+        title={a.type === 'redact' ? a.text ?? 'Redaction' : undefined}
+        className={cn(
+          'pointer-events-none absolute flex items-start overflow-hidden text-xs',
+          a.type === 'highlight' && 'mix-blend-multiply',
+          a.type === 'rect' && 'border-2',
+          a.type === 'ellipse' && 'rounded-full border-2',
+          a.type === 'underline' && 'border-b-2',
+          a.type === 'redact' && 'border border-dashed border-red-500 bg-black/80',
+        )}
+        style={{
+          ...box,
+          background: a.type === 'highlight' ? a.color + '66' : undefined,
+          borderColor: a.type === 'rect' || a.type === 'ellipse' || a.type === 'underline' ? a.color : undefined,
+        }}
+      >
+        {a.type === 'strikethrough' && <span className="absolute left-0 right-0 top-1/2 border-t-2" style={{ borderColor: a.color }} />}
+      </div>
     );
   };
 
@@ -398,7 +699,7 @@ export default function Annotate() {
           <Button size="sm" variant="ghost" icon={<Redo2 className="h-4 w-4" />} onClick={redo} disabled={hist.future.length === 0}>
             Redo
           </Button>
-          <Button size="sm" variant="primary" onClick={apply} disabled={annots.length === 0}>
+          <Button size="sm" variant="primary" onClick={apply} disabled={annots.length === 0 && removedIds.length === 0}>
             Apply & save
           </Button>
         </div>
@@ -429,37 +730,18 @@ export default function Annotate() {
             <div ref={measureRef} className="mx-auto w-full max-w-[860px]">
             {width > 0 && (
               <div className="relative mx-auto touch-none select-none" style={{ width, height: pageHeight }}>
-                <PdfCanvas doc={file.doc} pageNo={page + 1} width={width} height={pageHeight} />
-                {pageAnnots.map((a) =>
-                  a.type === 'ink' ? (
-                    ink(a)
-                  ) : a.type === 'image' && a.sig ? (
-                    <img key={a.id} src={a.sig.url} alt="Signature" className="pointer-events-none absolute" style={{ left: `${a.x * 100}%`, top: `${a.y * 100}%`, width: `${a.w * 100}%`, height: `${a.h * 100}%` }} />
-                  ) : (
+                <PdfCanvas doc={file.doc} pageNo={page + 1} width={width} height={pageHeight} showAnnotations={false} />
+                {foreign
+                  .filter((f) => f.page === page)
+                  .map((f) => (
                     <div
-                      key={a.id}
-                      className={cn(
-                        'pointer-events-none absolute flex items-start overflow-hidden text-xs',
-                        a.type === 'highlight' && 'mix-blend-multiply',
-                        a.type === 'rect' && 'border-2',
-                        a.type === 'redact' && 'border border-dashed border-red-500 bg-black/80',
-                        a.type === 'note' && 'rounded-sm bg-yellow-200 p-1 shadow',
-                        a.type === 'text' && 'font-semibold',
-                    )}
-                    style={{
-                      left: `${a.x * 100}%`,
-                      top: `${a.y * 100}%`,
-                      width: `${a.w * 100}%`,
-                      height: `${a.h * 100}%`,
-                      background: a.type === 'highlight' ? a.color + '66' : undefined,
-                      borderColor: a.type === 'rect' ? a.color : undefined,
-                      color: a.type === 'text' ? a.color : undefined,
-                    }}
-                  >
-                    {(a.type === 'text' || a.type === 'note') && a.text}
-                  </div>
-                ),
-              )}
+                      key={f.id}
+                      title={`${f.subtype}${f.author ? ` · ${f.author}` : ''}${f.text ? `: ${f.text}` : ''} (read-only)`}
+                      className="pointer-events-none absolute border border-dashed border-slate-400/80 bg-slate-400/10"
+                      style={{ left: `${f.x * 100}%`, top: `${f.y * 100}%`, width: `${f.w * 100}%`, height: `${f.h * 100}%` }}
+                    />
+                  ))}
+                {pageAnnots.map(renderAnnot)}
               {drawn && (
                 <div
                   className="pointer-events-none absolute border-2 border-dashed"
@@ -486,7 +768,7 @@ export default function Annotate() {
             </div>
           </div>
           <p className="text-xs text-muted">
-            Drag to draw boxes. Tap or click to place a text or note. Redaction burns the boxes into the page pixels. Find-and-redact matches are checked against the text layer after saving; manual boxes are not text-checked.
+            Drag to draw. Tap to place text, comments and stamps. Annotations are written as real PDF objects, so Acrobat and other viewers can edit them; turn on flattening to burn them into the page. Redaction burns the boxes into the page pixels. Find-and-redact matches are checked against the text layer after saving; manual boxes are not text-checked.
           </p>
           <InlineJob jobId={jobId} />
         </div>
@@ -495,22 +777,12 @@ export default function Annotate() {
           <Card className="space-y-3">
             <div className="text-sm font-semibold">Tool</div>
             <div className="grid grid-cols-2 gap-2">
-              {(
-                [
-                  ['highlight', 'Highlight', Highlighter],
-                  ['rect', 'Rectangle', Square],
-                  ['ink', 'Draw', Pen],
-                  ['text', 'Text', Type],
-                  ['note', 'Note', StickyNote],
-                  ['redact', 'Redact', EyeOff],
-                  ['sign', 'Signature', PenLine],
-                ] as const
-              ).map(([id, label, Icon]) => (
+              {MARK_TOOLS.map(([id, label, Icon]) => (
                 <button
                   key={id}
                   type="button"
                   aria-pressed={tool === id}
-                  onClick={() => (id === 'sign' && !sig ? setSigOpen(true) : setTool(id))}
+                  onClick={() => setTool(id)}
                   className={cn('btn btn-sm justify-start', tool === id ? 'btn-primary' : 'btn-secondary')}
                 >
                   <Icon className="h-4 w-4" />
@@ -518,14 +790,89 @@ export default function Annotate() {
                 </button>
               ))}
             </div>
-            {(tool === 'text' || tool === 'note') && (
-              <Field label="Text">
+            <div className="pt-1 text-xs font-semibold uppercase tracking-wide text-muted">Text & objects</div>
+            <div className="grid grid-cols-2 gap-2">
+              {OBJECT_TOOLS.map(([id, label, Icon]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={tool === id}
+                  onClick={() => {
+                    if (id === 'sign' && !sig) {
+                      setSigOpen(true);
+                      return;
+                    }
+                    if (id === 'stamp' && !stamp) {
+                      stampRef.current?.click();
+                      return;
+                    }
+                    setTool(id);
+                  }}
+                  className={cn('btn btn-sm justify-start', tool === id ? 'btn-primary' : 'btn-secondary')}
+                >
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </button>
+              ))}
+            </div>
+            {(tool === 'freetext' || tool === 'comment') && (
+              <Field label={tool === 'comment' ? 'Comment' : 'Text'} hint={tool === 'comment' ? 'Stored as the annotation contents.' : 'Text is drawn inside the box.'}>
                 <Input value={noteText} onChange={(e) => setNoteText(e.target.value)} />
               </Field>
             )}
-            <Button size="sm" variant="ghost" onClick={() => setSigOpen(true)}>
-              {sig ? 'Change signature' : 'Create signature'}
-            </Button>
+            {tool === 'link' && (
+              <Field label="Link address" hint="External web, mail or phone links only.">
+                <Input
+                  value={linkUrl}
+                  onChange={(e) => {
+                    setLinkUrl(e.target.value);
+                    if (validateLinkUrl(e.target.value)) setLinkUrl(e.target.value.trim());
+                  }}
+                  placeholder="https://example.com"
+                  inputMode="url"
+                />
+              </Field>
+            )}
+            <Field label="Author" hint="Embedded in the annotation; defaults to PDFCut.">
+              <Input
+                value={author}
+                maxLength={120}
+                onChange={(e) => {
+                  setAuthor(e.target.value);
+                  try {
+                    localStorage.setItem('pdfcut.annotate.author', e.target.value);
+                  } catch {
+                    // Storage can be unavailable in private windows; the default is still used.
+                  }
+                }}
+              />
+            </Field>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-0.5" checked={flattenOn} onChange={(e) => setFlattenOn(e.target.checked)} />
+              <span>
+                Flatten marks into the page
+                <span className="block text-xs text-muted">Off by default: annotations stay editable. Links and comments remain objects even when flattened.</span>
+              </span>
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="ghost" onClick={() => setSigOpen(true)}>
+                {sig ? 'Change signature' : 'Create signature'}
+              </Button>
+              <Button size="sm" variant="ghost" icon={<ImagePlus className="h-4 w-4" />} onClick={() => stampRef.current?.click()}>
+                {stamp ? 'Change stamp' : 'Choose stamp image'}
+              </Button>
+            </div>
+            <input
+              ref={stampRef}
+              type="file"
+              accept="image/png,image/jpeg"
+              className="hidden"
+              aria-label="Choose a stamp image"
+              onChange={(e) => {
+                void pickStamp(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
           </Card>
 
           <Card className="space-y-3">
@@ -559,14 +906,47 @@ export default function Annotate() {
             <ul className="max-h-60 space-y-1.5 overflow-auto">
               {pageAnnots.map((a) => (
                 <li key={a.id} className="flex items-center gap-2 rounded-lg bg-line/30 px-2 py-1.5 text-xs">
-                  <span className="w-16 shrink-0 font-medium capitalize">{a.type === 'image' ? 'signature' : a.type}</span>
-                  <span className="min-w-0 flex-1 truncate text-muted">{a.text ?? ''}</span>
-                  <button type="button" aria-label="Delete annotation" className="btn btn-ghost btn-sm h-6 w-6 p-0" onClick={() => commit(annots.filter((x) => x.id !== a.id))}>
+                  <span className="w-16 shrink-0 font-medium capitalize">{a.type === 'image' || a.type === 'stamp' ? 'stamp' : a.type}</span>
+                  <span className="min-w-0 flex-1 truncate text-muted">
+                    {a.text || a.url || ''}
+                    {a.loaded && <span className="ml-1 rounded bg-line/60 px-1 text-[10px] uppercase tracking-wide">saved</span>}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Delete annotation"
+                    className="btn btn-ghost btn-sm h-6 w-6 p-0"
+                    onClick={() => {
+                      commit(annots.filter((x) => x.id !== a.id));
+                      if (a.loaded) setRemovedIds((ids) => [...new Set([...ids, a.id])]);
+                    }}
+                  >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </li>
               ))}
             </ul>
+          </Card>
+
+          <Card className="space-y-2">
+            <div className="text-sm font-semibold">Existing in this PDF ({foreign.length})</div>
+            <p className="text-xs text-muted">Annotations from other tools are preserved exactly and are read-only here.</p>
+            {foreign.length === 0 ? (
+              <p className="text-xs text-muted">No third-party annotations found.</p>
+            ) : (
+              <ul className="max-h-52 space-y-1.5 overflow-auto">
+                {foreign.map((f) => (
+                  <li key={f.id} className="flex items-start gap-2 rounded-lg bg-line/30 px-2 py-1.5 text-xs">
+                    <span className="w-16 shrink-0 font-medium capitalize">{f.type === 'other' ? f.subtype : f.type}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-muted">{f.text || f.url || '—'}</span>
+                      <span className="block truncate text-[10px] text-muted">
+                        {f.author ? `${f.author}, ` : ''}page {f.page + 1} · read-only
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
         </div>
       </div>

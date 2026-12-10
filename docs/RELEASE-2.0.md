@@ -92,6 +92,41 @@ Security, Batch, Automation, Diagnostics, Settings. Then the two conversion dire
 - **Office & web → PDF**: `.docx`, `.xlsx`, `.pptx`, `.html`, `.md` and `.txt` each produce a readable PDF,
   and a PDF exported by PDFCut imports back with its headings, lists and tables intact.
 
+## 5a. Phase 3 — annotations
+
+The Annotate tool writes real PDF annotation objects instead of drawing onto the page:
+
+| Tool | PDF object | Notes |
+|------|-----------|-------|
+| Highlight, Underline, Strikethrough | `/Highlight`, `/Underline`, `/StrikeOut` | `/QuadPoints`, colour, opacity and an appearance stream |
+| Rectangle, Ellipse, Line, Arrow | `/Square`, `/Circle`, `/Line` | arrow ending written as `/LE [/None /OpenArrow]` |
+| Draw | `/Ink` | `/InkList` plus a stroked appearance stream |
+| Text | `/FreeText` | Helvetica appearance and `/DA`/`/DR` so Acrobat can edit it |
+| Comment | `/Text` | sticky-note icon, `/Contents`, `/T` author, `/M` date, unique `/NM` |
+| Link | `/Link` | external `https://`, `http://`, `mailto:` and `tel:` addresses only |
+| Signature, Image stamp | `/Stamp` | PNG or JPEG appearance stream |
+
+Behaviour that the tests enforce (`src/lib/pdf/annotate.test.ts`):
+
+- annotations are **appended** to the page's `/Annots`; existing objects from other tools are never replaced;
+- every PDFCut object carries a private `/PDFCut 2` marker. Removal and editing require the marker *and* a
+  `pdfcut-…` `/NM`, so a third-party annotation that imitates the id prefix is never touched;
+- rewriting the same `/NM` updates that annotation instead of duplicating it, and deletion removes only
+  `pdfcut-…` ids that the user deleted, never third-party ids;
+- geometry is normalised (top-left origin) and converted for `/Rotate 0/90/180/270`; the page rotation is
+  round-tripped by the reader;
+- pane rotation was checked by rendering the output with PyMuPDF on both portrait and rotated pages;
+- flattening is **off by default**. When enabled it burns markup, shapes, ink, free text and stamps into the
+  page content and keeps comments and links as objects (a flattened link or comment would lose data);
+- redaction still rebuilds the pages it covers. If a covered page carries annotations from another tool,
+  PDFCut **stops and explains** instead of deleting them silently.
+
+Limits, stated in the UI: links are external URLs only (no page-target links), stamps are raster PNG/JPEG
+(no vector presets), comment replies/status are preserved but not created, and PDFCut lists annotations for
+the current page rather than a cross-page manager. The Viewer shows the file's own annotation
+appearances (pdf.js), outlines links, and never edits them; the Annotate editor draws its own preview and
+shows third-party annotations as dashed read-only boxes.
+
 ## 6. What is deliberately not part of 2.0
 
 - Android, Linux or macOS packaging and store listings.

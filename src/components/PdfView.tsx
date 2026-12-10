@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { isRenderCancelled, renderPageTo, type PdfDoc, type RenderTask } from '../lib/pdfjs';
 import { log } from '../lib/util';
+import type { AnnotationInfo } from '../lib/pdf/annotate';
 import { thumbCache } from '../lib/caches';
 import { cn } from '../utils/cn';
 import { Skeleton } from './ui';
@@ -128,12 +129,17 @@ export function PdfCanvas({
   width,
   height,
   highlights,
+  annotations,
+  showAnnotations = true,
 }: {
   doc: PdfDoc;
   pageNo: number;
   width: number;
   height: number;
   highlights?: NormRect[];
+  annotations?: AnnotationInfo[];
+  /** False when the caller draws its own overlay (the Annotate editor). */
+  showAnnotations?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -146,10 +152,10 @@ export function PdfCanvas({
       if (!alive || !canvas) return;
       const vp1 = page.getViewport({ scale: 1 });
       const full = (width * dpr) / vp1.width;
-      task = renderPageTo(page, canvas, full * 0.3);
+      task = renderPageTo(page, canvas, full * 0.3, showAnnotations);
       await task.promise;
       if (!alive) return;
-      task = renderPageTo(page, canvas, full);
+      task = renderPageTo(page, canvas, full, showAnnotations);
       await task.promise;
       page.cleanup();
     };
@@ -160,7 +166,7 @@ export function PdfCanvas({
       alive = false;
       task?.cancel();
     };
-  }, [doc, pageNo, width]);
+  }, [doc, pageNo, width, showAnnotations]);
   return (
     <div className="relative bg-white shadow-md" style={{ width, height }}>
       <canvas ref={ref} className="block h-full w-full" aria-label={`Page ${pageNo}`} role="img" />
@@ -169,6 +175,23 @@ export function PdfCanvas({
           key={i}
           className="pointer-events-none absolute rounded-sm bg-yellow-300/60 mix-blend-multiply"
           style={{ left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` }}
+        />
+      ))}
+      {annotations?.filter((a) => a.type === 'link').map((a) => (
+        <div
+          key={a.id}
+          title={`${a.subtype}${a.author ? ` · ${a.author}` : ''}${a.text ? `: ${a.text}` : ''}`}
+          className="pointer-events-none absolute rounded-[1px]"
+          style={{
+            left: `${a.x * 100}%`,
+            top: `${a.y * 100}%`,
+            width: `${a.w * 100}%`,
+            height: `${a.h * 100}%`,
+            borderWidth: 1,
+            borderStyle: a.type === 'link' ? 'dashed' : 'solid',
+            borderColor: a.color ?? '#64748b',
+            background: a.type === 'highlight' ? `${a.color ?? '#fde047'}55` : a.type === 'comment' || a.type === 'stamp' ? `${a.color ?? '#fde047'}22` : 'transparent',
+          }}
         />
       ))}
     </div>

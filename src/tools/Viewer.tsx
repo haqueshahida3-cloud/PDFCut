@@ -25,6 +25,8 @@ import {
 } from 'lucide-react';
 import { Button, Dropzone, EmptyState, Segmented, Select, useDebounced } from '../components/ui';
 import { PdfCanvas, PdfThumb, type NormRect } from '../components/PdfView';
+import type { AnnotationInfo } from '../lib/pdf/annotate';
+import { enqueue } from '../store/jobs';
 import { Page, loadPdfFile } from '../components/Page';
 import { pushBackHandler } from '../lib/back';
 import { printOutput, shareOutput } from '../lib/output';
@@ -273,10 +275,11 @@ interface RowData {
   baseW: number;
   factor: number;
   hits: Record<number, NormRect[]>;
+  annotations: Record<number, AnnotationInfo[]>;
 }
 
 function Row({ index, style, data }: ListChildComponentProps<RowData>) {
-  const { doc, mode, n, sizes, baseW, factor, hits } = data;
+  const { doc, mode, n, sizes, baseW, factor, hits, annotations } = data;
   const pages = mode === 'two' ? [index * 2, index * 2 + 1].filter((p) => p < n) : [index];
   return (
     <div style={style}>
@@ -284,7 +287,7 @@ function Row({ index, style, data }: ListChildComponentProps<RowData>) {
         {pages.map((p) => {
           const [w, h] = sizes[p] ?? [612, 792];
           const pw = baseW * factor;
-          return <PdfCanvas key={p} doc={doc} pageNo={p + 1} width={pw} height={(pw * h) / w} highlights={hits[p + 1]} />;
+          return <PdfCanvas key={p} doc={doc} pageNo={p + 1} width={pw} height={(pw * h) / w} highlights={hits[p + 1]} annotations={annotations[p + 1]} />;
         })}
       </div>
     </div>
@@ -328,6 +331,25 @@ function ViewPane({ tab }: { tab: Tab }) {
   const [side, setSide] = useState<Side>(() => (typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches ? 'thumbs' : null));
   const [focus, setFocus] = useState(false);
   const [presenting, setPresenting] = useState(false);
+  // Real annotation objects (ours and third-party) are read once per open tab and drawn read-only.
+  const [annots, setAnnots] = useState<AnnotationInfo[]>([]);
+  useEffect(() => {
+    let alive = true;
+    const reader = enqueue(`Reading annotations in ${tab.name}`, (job) => job.work<AnnotationInfo[]>('annotate.read', { bytes: tab.bytes }), { quiet: true });
+    void reader.promise
+      .then((infos) => {
+        if (alive) setAnnots(infos);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [tab.bytes, tab.id, tab.name]);
+  const annotsByPage = useMemo(() => {
+    const out: Record<number, AnnotationInfo[]> = {};
+    for (const info of annots) (out[info.page + 1] ??= []).push(info);
+    return out;
+  }, [annots]);
   const [autoScroll, setAutoScroll] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [current, setCurrent] = useState(1);
@@ -809,7 +831,7 @@ function ViewPane({ tab }: { tab: Tab }) {
               itemSize={rowHeight}
               overscanCount={2}
               innerElementType={Inner}
-              itemData={{ doc, mode, n, sizes, baseW, factor, hits }}
+              itemData={{ doc, mode, n, sizes, baseW, factor, hits, annotations: annotsByPage }}
               onItemsRendered={({ visibleStartIndex }) => setCurrent(mode === 'two' ? visibleStartIndex * 2 + 1 : visibleStartIndex + 1)}
               onScroll={({ scrollOffset }) => {
                 offsetRef.current = scrollOffset;
@@ -820,7 +842,7 @@ function ViewPane({ tab }: { tab: Tab }) {
           )}
           {box.w > 0 && mode === 'single' && (
             <div className="flex h-full justify-center overflow-auto p-6">
-              <PdfCanvas doc={doc} pageNo={current} width={singleW} height={singleW * (sh / sw)} highlights={hits[current]} />
+              <PdfCanvas doc={doc} pageNo={current} width={singleW} height={singleW * (sh / sw)} highlights={hits[current]} annotations={annotsByPage[current]} />
             </div>
           )}
         </div>
@@ -828,7 +850,7 @@ function ViewPane({ tab }: { tab: Tab }) {
 
       {presenting && (
         <div className="fixed inset-0 z-[70] grid place-items-center bg-black" onClick={() => setCurrent((c) => (c < n ? c + 1 : c))}>
-          <PdfCanvas doc={doc} pageNo={current} width={pw} height={pw * (sh / sw)} />
+          <PdfCanvas doc={doc} pageNo={current} width={pw} height={pw * (sh / sw)} annotations={annotsByPage[current]} />
           <button
             type="button"
             className="btn btn-secondary btn-sm absolute end-4 top-4"

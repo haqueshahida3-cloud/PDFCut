@@ -65,8 +65,12 @@ export function isRenderCancelled(e: unknown): boolean {
   return e instanceof Error && e.name === 'RenderingCancelledException';
 }
 
-/** Renders a page into a canvas on a white background. Returns the cancellable task. */
-export function renderPageTo(page: PdfPage, canvas: HTMLCanvasElement, scale: number): RenderTask {
+/**
+ * Renders a page into a canvas on a white background. Returns the cancellable task.
+ * `annotations` is false for editors that draw their own annotation overlay, so pdf.js does not paint the
+ * file's annotation appearances a second time underneath it.
+ */
+export function renderPageTo(page: PdfPage, canvas: HTMLCanvasElement, scale: number, annotations = true): RenderTask {
   const vp = page.getViewport({ scale });
   canvas.width = Math.max(1, Math.ceil(vp.width));
   canvas.height = Math.max(1, Math.ceil(vp.height));
@@ -74,7 +78,8 @@ export function renderPageTo(page: PdfPage, canvas: HTMLCanvasElement, scale: nu
   if (!ctx) throw new Error('Canvas is not available');
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  return page.render({ canvasContext: ctx, viewport: vp, canvas });
+  // 0 is pdf.js AnnotationMode.DISABLE; ENABLE (the default) is left implicit.
+  return annotations ? page.render({ canvasContext: ctx, viewport: vp, canvas }) : page.render({ canvasContext: ctx, viewport: vp, canvas, annotationMode: 0 });
 }
 
 export interface TextBox {
