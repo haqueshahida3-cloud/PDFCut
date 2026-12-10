@@ -3,13 +3,38 @@
 This page records what is built, how it was checked, and what is still open. "Verified" means a test or a run in
 this repository produced the result. "Implemented" means the code exists but has no automated test yet.
 
+
+## PDFCut 2.0
+
+### P1 — Convert: Word, Excel, PowerPoint, EPUB, SVG, rich HTML
+
+All six writers are hand-written on top of the existing `jszip` — **no new runtime dependency**, nothing downloaded,
+nothing uploaded. Source: `src/lib/convert/` (`model.ts` structure heuristics, `extract.ts` pdf.js reader,
+`docx.ts`, `xlsx.ts`, `pptx.ts`, `epub.ts`, `svg.ts`, `html.ts`, `index.ts`), surfaced as the new
+**Convert → “PDF → Office & web”** tab (`src/tools/Convert.tsx`, existing tabs untouched).
+
+| Area | Result |
+|------|--------|
+| Structure model | Headings, paragraphs (with hyphen joins), bullet/numbered lists and simple tables, from positioned pdf.js text items — 12 unit tests |
+| DOCX | WordprocessingML with Title/Heading1-3/ListParagraph/TableGrid styles, real `<w:tbl>` tables, page break per PDF page, core properties — unit tests parse the package and assert content |
+| XLSX | One worksheet per page, inline strings, numeric cells, column widths, correct sheet/relationship wiring — unit tests |
+| PPTX | Slide master, blank layout, theme, one slide per page (title + bullets), tables flattened to bullets — unit tests |
+| EPUB | EPUB 3 with `mimetype` first and stored, container, OPF metadata, nav document, one chapter per page — unit tests |
+| SVG | One SVG per page with the rendered page embedded as an image; text is **not** vectorized (stated in the UI) |
+| HTML | Script-free, self-contained document with print stylesheet, one section per page |
+| Package validation | `python` cross-check on generated files: every OOXML part has a content type and every relationship target exists (docx/xlsx/pptx), all XML parts well-formed, EPUB mimetype first + uncompressed |
+| UI | New tab with format picker, per-format fidelity note, SVG resolution, background job with progress, pause and cancel |
+| Bundle | 2,658 kB → 2,698 kB raw (+40 kB), gzip 908 → 920 kB — inside the new budget gate (3,400 kB / 1,150 kB) |
+
+Not claimed: layout cloning, vector text in SVG, or importing Office files into PDF (planned for P2).
+
 ## Quality gates
 
 | Gate | Result |
 |------|--------|
 | TypeScript (strict) | `npm run typecheck` passes |
 | ESLint 9 | 0 errors, 15 warnings (React Compiler hook rules, tracked, see `eslint.config.js`) |
-| Unit and engine tests (Vitest) | 270 passing, including real OCR, qpdf WebAssembly encryption, Android helpers, and all 210 locale files |
+| Unit and engine tests (Vitest) | 296 passing, including real OCR, qpdf WebAssembly encryption, Android helpers, and all 210 locale files |
 | End-to-end tests (Playwright, Chromium) | 15 passing: compression, find & replace, automation, form fields, qpdf AES-256 worker encryption, Android phone viewer layout, dashboard, viewer, command palette, theme, RTL, and axe scans of dashboard, viewer and settings |
 | Production build | `npm run build` passes (`dist/index.html` about 2.5 MB) |
 | Android build | Verified on GitHub Actions (`build-android.yml`): `./gradlew assembleDebug` builds and uploads `PDFCut-Android-debug` (~52.8 MB APK); see [Android](#android) |
