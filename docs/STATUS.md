@@ -4,20 +4,35 @@ This page records what is built, how it was checked, and what is still open. "Ve
 this repository produced the result. "Implemented" means the code exists but has no automated test yet.
 
 
-## PDFCut 2.0
+## PDFCut 2.1
+
+PDFCut 2.0 was built and verified but is **not** submitted; 2.1 supersedes it as the next Microsoft Store
+submission. The feature work below is on top of the 2.0 baseline.
 
 ### Release preparation — Microsoft Store
 
 | Item | Status |
 |------|--------|
-| Version | **2.0.0** in `package.json`; AppX identity version `2.0.0.0` |
+| Version | **2.1.0** in `package.json`; AppX identity version `2.1.0.0` |
 | Runtime | **Electron 45.7.0** pinned exactly (Chromium 156, Node 24.22) |
 | OS bounds | Minimum Windows 10 1809 (`10.0.17763.0`); maximum tested Windows 11 24H2 (`10.0.26100.0`) |
 | Store identity | Unchanged: Product ID `9MTH3JPXKRT7`, `NAHER.PDFCut`, publisher `NAHER`, `CN=8E119CC8-6BE6-4B1F-BFE0-F2432A28428D` |
 | Package verification | `verify-appx` checks identity, publisher, version, architecture, OS bounds, capabilities, tiles and asar contents |
-| Windows packages | **PASS** — Windows run [48516235366](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/48516235366): NSIS + APPX built; `verify-appx` PASS (`2.0.0.0`, x64, 17763/26100, `runFullTrust`, 50 assets, APPX 167.6 MB) |
-| Windows runtime | **PENDING.** No Windows machine is available (development is on Linux Mint). **W1 (Windows 10 1809) is a hard gate before Partner Center submission.** Exact steps and results: [WINDOWS-TEST-CHECKLIST-2.0.md](WINDOWS-TEST-CHECKLIST-2.0.md) |
+| Windows packages | **PENDING** — the 2.1 Windows workflow must build NSIS + APPX and run `verify-appx` for `2.1.0.0`. The 2.0 evidence remains in [RELEASE-2.0.md](RELEASE-2.0.md) |
+| Windows runtime | **PENDING.** No Windows machine is available (development is on Linux Mint). **W1 (Windows 10 1809) is a hard gate before Partner Center submission.** The 2.1 delta and the inherited 2.0 steps are in [RELEASE-2.1.md](RELEASE-2.1.md) and [WINDOWS-TEST-CHECKLIST-2.0.md](WINDOWS-TEST-CHECKLIST-2.0.md) |
 | Partner Center | **Not uploaded, not submitted.** Manual action only, after approval |
+
+### 2.1 — image conversion, text editing and image replacement
+
+| Area | Result |
+|------|--------|
+| Image → PDF ordering | `ImagesToPdf` keeps an ordered file list with move up/down, remove and numeric-aware sort by name; the list order is the page order sent to the worker — implemented, no dedicated automated test |
+| JPG/PNG/multiple images → PDF | Existing canvas path accepts PNG/JPEG/WebP/GIF/BMP and writes one page per image; tab now labelled “Images → PDF (JPG/PNG)” — existing coverage |
+| HTML/TXT → PDF | Existing tolerant HTML/text import and shared layout engine, surfaced under “HTML/TXT/Office → PDF” — 32 import tests from 2.0 |
+| Edit existing PDF text | New Annotate tool reads the page text layer with pdf.js, lets the user click a text run, and replaces it through `raster.replace` / `replacePages` (page rebuilt as 2× JPEG, original text gone, other pages vector) — implemented; needs the Windows manual check in RELEASE-2.1 |
+| Replace existing image | New `raster.replaceImage` worker operation white-fills the drawn box, draws the chosen PNG/JPEG and rebuilds the page as a 2× JPEG — implemented; needs the Windows manual check |
+| Edit annotations | Text, comment, link and stamp annotations get an Edit action; text/URL changes and stamp replacement are committed to undo history and written by Apply & save — implemented |
+| Known limits | Text editing is per text run, Helvetica-only, does not reflow and removes the edited page's text layer; pages with annotations must be applied first; image replacement fits into a drawn box and does not extract the original image |
 
 ### P1 — Convert: Word, Excel, PowerPoint, EPUB, SVG, rich HTML
 
@@ -63,27 +78,27 @@ dependency.** Source: `src/lib/import/` (`xml-parse.ts`, `zip.ts`, `types.ts`, `
 
 Not claimed: layout cloning, embedded images, or old binary formats (`.doc`, `.xls`, `.ppt`).
 
-## Release strategy (2.0)
+## Release strategy (2.1)
 
-PDFCut 2.0 targets **Windows 10/11 (x64)** and ships through the **Microsoft Store** (APPX), with an NSIS
-installer for direct installation. Android, Linux and macOS builds are not prepared for 2.0; the 1.x pipelines
+PDFCut 2.1 targets **Windows 10/11 (x64)** and ships through the **Microsoft Store** (APPX), with an NSIS
+installer for direct installation. Android, Linux and macOS builds are not prepared for 2.1; the 1.x pipelines
 stay in the repository untouched. Store identity (Product ID `9MTH3JPXKRT7`, `NAHER.PDFCut`, publisher
-`NAHER`, `CN=8E119CC8-6BE6-4B1F-BFE0-F2432A28428D`) is locked, 1.0.1 stays published, and 2.0 is prepared as a
-separate `2.0.0.0` update. Nothing is uploaded to Partner Center automatically. Details and the release
-checklist are in [RELEASE-2.0.md](RELEASE-2.0.md).
+`NAHER`, `CN=8E119CC8-6BE6-4B1F-BFE0-F2432A28428D`) is locked, 1.0.1 stays published, and 2.1 is prepared as a
+separate `2.1.0.0` update. Nothing is uploaded to Partner Center automatically. Details and the release
+checklist are in [RELEASE-2.1.md](RELEASE-2.1.md).
 
 ## Quality gates
 
 | Gate | Result |
 |------|--------|
 | TypeScript (strict) | `npm run typecheck` passes |
-| ESLint 9 | 0 errors, 15 warnings (React Compiler hook rules, tracked, see `eslint.config.js`) |
+| ESLint 9 | 0 errors, 16 warnings (React Compiler hook rules, tracked, see `eslint.config.js`) |
 | Unit and engine tests (Vitest) | 353 passing (16 files), including real OCR, qpdf WebAssembly encryption, OOXML round-trips, PDF annotation objects and rotation geometry, Android helpers, and all 210 configured locales (209 JSON files plus English as the source language) |
 | End-to-end tests (Playwright, Chromium) | 15 passing: compression, find & replace, automation, form fields, qpdf AES-256 worker encryption, Android phone viewer layout, dashboard, viewer, command palette, theme, RTL, and axe scans of dashboard, viewer and settings |
-| Production build | `npm run build` passes (`dist/index.html` about 2.7 MB, gzip 0.92 MB; `check:budget` passes) |
-| Security audit | Electron 45.7.0 has no open Windows/Linux advisories. `npm audit --omit=dev` reports one high in `pdfjs-dist` 5.6.205; the vulnerable scripting path is not used (no `PDFScriptingManager`, `isEvalSupported: false`, CSP blocks eval). This is a documented mitigation, **not a fix**; the risk was temporarily accepted for 2.0.0 on 2026-12-07. A [PDF.js 6.x upgrade assessment](PDFJS-6-UPGRADE-ASSESSMENT.md) is prepared for 2.0.1. |
+| Production build | `npm run build` PASS (`dist/index.html` 2,778.79 kB raw / 946.42 kB gzip); `build:electron` PASS (1,005.3 kB CLI); `check:budget` PASS (2,714/3,400 kB raw, 922/1,150 kB gzip, 1,005/1,600 kB CLI) |
+| Security audit | Electron 45.7.0 has no open Windows/Linux advisories. `npm audit --omit=dev` reports one high in `pdfjs-dist` 5.6.205; the vulnerable scripting path is not used (no `PDFScriptingManager`, `isEvalSupported: false`, CSP blocks eval). This is a documented mitigation, **not a fix**; the mitigated risk is carried from 2.0.0 into 2.1.0. A [PDF.js 6.x upgrade assessment](PDFJS-6-UPGRADE-ASSESSMENT.md) remains separate and is not part of 2.1. |
 | Android build | Verified on GitHub Actions (`build-android.yml`): `./gradlew assembleDebug` builds and uploads `PDFCut-Android-debug` (~52.8 MB APK); see [Android](#android) |
-| Windows build (2.0) | `windows-latest` run [48516235366](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/48516235366): NSIS + APPX, `verify-appx` PASS. Windows runtime testing is **PENDING** (W1 hard gate) |
+| Windows build (2.1) | **PENDING** — run `.github/workflows/build-windows.yml` on the 2.1 branch; the 2.0 run [48516235366](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/48516235366) remains historical evidence. Windows runtime testing is **PENDING** (W1 hard gate) |
 | Packages | `npm run dist` produces `release/pdfcut_1.0.0_amd64.deb` and `release/PDFCut-1.0.0.AppImage` |
 | Installed package (Debian 12 test host) | Installed with `apt install ./…deb`; headless CLI works without a display; GUI opens a PDF and paints pixels; uninstall leaves no launcher link or AppArmor profile |
 

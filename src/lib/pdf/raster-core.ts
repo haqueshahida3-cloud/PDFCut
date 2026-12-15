@@ -17,6 +17,12 @@ export interface ReplaceEdit {
   page: number; // 0-based
   boxes: ReplaceBox[];
 }
+export interface ImageReplaceEdit {
+  page: number; // 0-based
+  box: NormBox;
+  bytes: Uint8Array;
+  kind: 'png' | 'jpg';
+}
 export interface CompressOpts {
   scale: number; // 1 = 72 dpi
   quality: number; // JPEG quality 0..1
@@ -95,6 +101,39 @@ export async function redactPages(bytes: Uint8Array, pages: Record<number, NormB
       });
       page.cleanup();
       ctx.report((k + 1) / keys.length, `Redacting page ${idx + 1}`);
+    }
+  } finally {
+    await pdf.destroy();
+  }
+  return annotatePdf(bytes, [], overrides, silent(ctx));
+}
+
+/**
+ * Replaces the pixels under a box with a new image. The page is rebuilt as a 2× JPEG so the original
+ * image object and its pixels are gone from the file; other pages stay vector.
+ */
+export async function replaceImagePages(bytes: Uint8Array, edits: ImageReplaceEdit[], ctx: Ctx): Promise<Uint8Array> {
+  if (edits.length === 0) return bytes;
+  const pdf = await openPdf(bytes);
+  const overrides: Record<number, ImagePage> = {};
+  try {
+    for (let k = 0; k < edits.length; k++) {
+      await ctx.checkpoint();
+      const edit = edits[k];
+      const page = await pdf.getPage(edit.page + 1);
+      const bmp = await createImageBitmap(new Blob([edit.bytes as unknown as BlobPart], { type: edit.kind === 'png' ? 'image/png' : 'image/jpeg' }));
+      overrides[edit.page] = await renderJpeg(page, 2, 0.92, (cx, w, h) => {
+        const x = edit.box.x * w;
+        const y = edit.box.y * h;
+        const bw = edit.box.w * w;
+        const bh = edit.box.h * h;
+        cx.fillStyle = '#ffffff';
+        cx.fillRect(x, y, bw, bh);
+        cx.drawImage(bmp, x, y, bw, bh);
+        bmp.close();
+      });
+      page.cleanup();
+      ctx.report((k + 1) / edits.length, `Replacing image on page ${edit.page + 1}`);
     }
   } finally {
     await pdf.destroy();

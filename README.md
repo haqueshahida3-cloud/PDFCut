@@ -8,20 +8,21 @@ PDFCut is an Electron desktop app (React, Vite, Tailwind CSS, Zustand, Framer Mo
 
 > Feature status, verification results and open items are in [docs/STATUS.md](docs/STATUS.md).
 >
-> **PDFCut 2.0 — prepared for the Microsoft Store:** Windows 10 1809 or later and Windows 11 (x64),
-> Electron 45.7.0, version 2.0.0 (AppX `2.0.0.0`). The Store identity is unchanged and PDFCut 1.0.1 stays
-> published. Windows runtime validation is **pending**; Windows 10 1809 (W1) is a hard gate before
-> submission. Android, Linux and macOS builds are not part of the 2.0 release; the instructions below
-> describe the 1.x pipeline and still work unchanged. See [docs/RELEASE-2.0.md](docs/RELEASE-2.0.md)
-> for identity, packaging and the release checklist.
+> **PDFCut 2.1 — next Microsoft Store submission:** Windows 10 1809 or later and Windows 11 (x64),
+> Electron 45.7.0, version 2.1.0 (AppX `2.1.0.0`). PDFCut 2.0 is superseded and is not submitted. The
+> Store identity is unchanged and PDFCut 1.0.1 stays published. Windows runtime validation is
+> **pending**; Windows 10 1809 (W1) is a hard gate before submission. Android, Linux and macOS builds
+> are not part of the 2.1 release; the instructions below describe the 1.x pipeline and still work
+> unchanged. See [docs/RELEASE-2.1.md](docs/RELEASE-2.1.md) for identity, packaging and the release
+> checklist.
 >
 > The product website and documentation live in [website/](website/README.md) (Next.js static export, deployed to GitHub Pages by `.github/workflows/website.yml`).
 
-## Install on Windows (2.0)
+## Install on Windows (2.1)
 
-PDFCut 2.0 is prepared for the Microsoft Store and as an NSIS installer. It requires 64-bit Windows 10
+PDFCut 2.1 is prepared for the Microsoft Store and as an NSIS installer. It requires 64-bit Windows 10
 version 1809 (build 17763) or later, or Windows 11. The Store package is not published yet; the
-release checklist and current status are in [docs/RELEASE-2.0.md](docs/RELEASE-2.0.md).
+release checklist and current status are in [docs/RELEASE-2.1.md](docs/RELEASE-2.1.md).
 
 ## Install on Debian / Ubuntu (.deb)
 
@@ -199,9 +200,9 @@ Before publishing, change the placeholders in `package.json` (`homepage`, `autho
 | Merge | Drag to reorder, page selection per file, a bookmark per file. |
 | Page editor | Rotate, delete, duplicate, insert blank, split in half, crop, drag to reorder, N-up, booklet imposition, paper size. Unlimited undo and redo, autosave and crash recovery. |
 | Compress | Lossless rebuild, raster presets (light / medium / strong), custom quality and resolution, target file size, before/after preview. |
-| Convert | PDF to PNG / JPEG / WebP (ZIP), images to PDF, PDF to text / Markdown / HTML, text or Markdown to PDF. PDFCut 2.0 adds PDF to **Word (.docx)**, **Excel (.xlsx)**, **PowerPoint (.pptx)**, **EPUB 3**, **SVG** and rich **HTML**, plus the reverse direction — **Word, Excel, PowerPoint, HTML, Markdown and text to PDF**. Everything is written on the device with text-and-structure fidelity; no cloud converter, no new dependency. |
+| Convert | PDF to PNG / JPEG / WebP (ZIP), **JPG/PNG and multiple images to PDF with reorder/remove/sort**, PDF to text / Markdown / HTML, text or Markdown to PDF. PDFCut 2.1 adds PDF to **Word (.docx)**, **Excel (.xlsx)**, **PowerPoint (.pptx)**, **EPUB 3**, **SVG** and rich **HTML**, plus the reverse direction — **HTML, Word, Excel, PowerPoint, Markdown and text to PDF**. Everything is written on the device with text-and-structure fidelity; no cloud converter, no new dependency. |
 | OCR | Scanned PDFs or images to text and to a searchable PDF (invisible text layer). |
-| Annotate and redact | Highlight, rectangles, ink, text, notes, drawn or typed signatures. Permanent redaction burns boxes into the page pixels. Find and redact by pattern (email, phone, card number, SSN-style IDs, custom regex). |
+| Annotate and redact | Highlight, rectangles, ink, **text**, notes, links, **inserted images**, drawn or typed signatures. **Edit existing PDF text and images**, and edit the text/links/stamps you added. Permanent redaction burns boxes into the page pixels. Find and redact by pattern (email, phone, card number, SSN-style IDs, custom regex). |
 | Security | Metadata editor, safe-share copy, AES-256 passwords with permissions, password removal, repair, web optimization. |
 | Stamp | Text watermark, page numbers, headers and footers, Bates numbering. |
 | Compare | Text diff and visual diff of two PDFs. |

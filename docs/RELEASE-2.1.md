@@ -1,0 +1,117 @@
+# PDFCut 2.1 — release notes and Store submission plan
+
+PDFCut 2.1 is the next Microsoft Store submission. **2.0 was built and verified but is deliberately not
+being submitted**; 2.1 supersedes it and keeps the same Product ID and package identity.
+
+> **Release status (2026-12-07): candidate, not uploaded.** The 2.1 code is implemented on the feature
+> branch, the local quality gates pass, and the Windows workflow still has to produce and verify the
+> `2.1.0.0` APPX. Nothing is uploaded to Partner Center and nothing is submitted to certification.
+> **W1 (Windows 10 1809, build 17763) remains a hard gate** and has not been tested yet.
+
+## 1. What is new in 2.1
+
+### Convert: image and web formats
+
+- **JPG → PDF**, **PNG → PDF** and **multiple images → PDF** are available in **Convert → Images → PDF
+  (JPG/PNG)**. PNG, JPEG, WebP, GIF and BMP are accepted; non-PNG/JPEG inputs are flattened to PNG.
+- Pages can be **reordered, removed and sorted by file name** before conversion, so the page order in the
+  PDF is the order shown in the list.
+- **HTML → PDF**, **TXT → PDF** and Markdown/Office → PDF are available in **Convert → HTML/TXT/Office →
+  PDF**. HTML is read by a local, tolerant tokenizer and laid out with the shared PDF layout engine.
+  Images, CSS layout and scripts are skipped and reported; this is text-and-structure conversion, not a
+  browser render.
+
+### Annotate: editing existing content
+
+- **Edit existing text**: choose **Edit existing text**, click a word or line in the page text layer, type
+  the replacement and apply. The page is rebuilt as a 2× JPEG with the original characters covered and the
+  replacement drawn in Helvetica, so the old text is removed from the file. Pages that are not edited stay
+  vector. Text that has no text layer (scans) must be OCRed first.
+- **Replace existing image**: choose **Replace existing image**, drag a box around an image already on the
+  page and choose a PNG or JPEG. The page is rebuilt at 2× with the replacement drawn into the box; the
+  original image object and its pixels are no longer in the file.
+- **Insert image** remains the existing image-stamp annotation (PNG/JPEG, real `/Stamp` annotation).
+- **Edit annotations**: text, comment, link and stamp annotations now have an **Edit** action in the
+  “On this page” list. Text and URLs can be changed and stamp images replaced without deleting and
+  re-creating the annotation. Changes are undoable and are written by **Apply & save**.
+- **Add text** and **Add links** remain real PDF annotation objects; links are restricted to external
+  `https`/`http`/`mailto`/`tel` addresses.
+
+### Limits of the new editing tools
+
+- Text editing replaces one text run at a time, left-to-right in the original box. It does not reflow
+  paragraphs, match the original font, or preserve a text layer on the edited page (that page becomes an
+  image, so it is no longer searchable/selectable until OCR is run again). Other pages keep their text
+  layer.
+- If a page has annotations (including annotations from another tool), apply/remove them first; rebuilding
+  a page replaces its annotation objects. PDFCut blocks the edit and explains this instead of deleting them.
+- Image replacement fits the chosen image into the drawn box; it is not a general image-object editor and
+  does not extract the original image.
+- Watermark removal remains out of scope.
+
+## 2. Identity and version
+
+| Field | Value |
+|-------|-------|
+| Product ID | `9MTH3JPXKRT7` (unchanged) |
+| Package/Identity name | `NAHER.PDFCut` (unchanged) |
+| Publisher | `CN=8E119CC8-6BE6-4B1F-BFE0-F2432A28428D` / `NAHER` (unchanged) |
+| `package.json` version | `2.1.0` |
+| AppX version | `2.1.0.0` |
+| Architecture | x64 |
+| OS bounds | `MinVersion="10.0.17763.0"`, `MaxVersionTested="10.0.26100.0"` |
+| Capabilities | `runFullTrust` only |
+
+`scripts/verify-appx.mjs` derives the expected AppX version from `package.json`, so the `2.1.0` →
+`2.1.0.0` mapping is checked automatically.
+
+## 3. Local gates (2026-12-07)
+
+| Gate | Result |
+|------|--------|
+| `npm run typecheck` | PASS (strict TypeScript) |
+| `npm run lint` | PASS, 0 errors (16 pre-existing React hook warnings) |
+| `npm test` | PASS, 353 tests / 16 files |
+| `npm run build` | PASS, `dist/index.html` 2,778.79 kB raw / 946.42 kB gzip |
+| `npm run build:electron` | PASS, `dist-electron/cli.cjs` 1,005.3 kB |
+| `npm run check:budget` | PASS, renderer 2,714/3,400 kB raw, 922/1,150 kB gzip, CLI 1,005/1,600 kB |
+| `npm audit --omit=dev` | 1 high — `pdfjs-dist` 5.6.205, mitigated but **not fixed** (same acceptance as 2.0) |
+
+## 4. Windows package and runtime gates
+
+The Windows workflow (`.github/workflows/build-windows.yml`) must build **NSIS + APPX** for `2.1.0`, run
+`verify-appx`, and upload the `PDFCut-Microsoft-Store` and `PDFCut-Windows-Installer` artifacts. The exact
+run ID and package sizes are recorded here after the run.
+
+**W1 — Windows 10 1809 is a hard gate before submission.** The 2.1 delta must be added to the existing
+Windows checklist:
+
+1. Open a JPG and a PNG in Convert → Images → PDF; reorder three images, remove one, sort by name, create the
+   PDF, and confirm page order.
+2. Convert an HTML file and a TXT file in Convert → HTML/TXT/Office → PDF.
+3. In Annotate, edit a word on a text page, apply & save, reopen the result and confirm the old text is gone
+   from the text layer and the replacement is visible. Run OCR on the edited page and confirm search works.
+4. Replace an image on a page, apply & save, and confirm the original image is no longer in the file.
+5. Edit an existing text annotation, change a link URL and replace a stamp image; apply & save and reopen.
+6. Repeat the original 2.0 smoke run (every tool once) and the W1 install/launch/shutdown checks from
+   [WINDOWS-TEST-CHECKLIST-2.0.md](WINDOWS-TEST-CHECKLIST-2.0.md). The 2.1 build uses the same Electron
+   45.7.0 runtime and the same OS bounds, so the runtime matrix is unchanged.
+
+## 5. Submission steps (manual)
+
+1. Build and verify the APPX from the merged 2.1 branch; confirm `verify-appx` reports `2.1.0.0`.
+2. Run the 2.1 delta and W1 checks on real Windows hardware. **Do not mark them passed without results.**
+3. Upload the verified `.appx` in Partner Center for Product ID `9MTH3JPXKRT7`.
+4. Submit for certification manually after the package and listing copy are confirmed.
+5. Keep 1.0.1 untouched; 2.1 is a new version, never a replacement of the published package.
+
+No workflow, script or agent performs steps 3–4.
+
+## 6. Store listing copy (draft)
+
+> **What’s new in 2.1**
+>
+> • Convert JPG, PNG and multiple images to PDF, in the order you choose.
+> • Turn HTML and text files into PDFs, alongside Word, Excel, PowerPoint and Markdown.
+> • Edit text and replace images inside an existing PDF, and edit the text, links and stamps you added.
+> • Still fully offline: no accounts, uploads, ads or watermarks.

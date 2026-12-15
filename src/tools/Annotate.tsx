@@ -1,12 +1,12 @@
 // Annotate & redact: highlight, boxes, ink, text, notes and signatures. Redaction burns boxes into the page
 // pixels inside the PDF worker; afterwards the text layer is checked for any text that should be gone.
-import { ArrowUpRight, Circle, EyeOff, Highlighter, ImagePlus, Link2, MessageSquare, Minus, Pen, PenLine, Redo2, Search, Square, Strikethrough, Trash2, Type, Underline, Undo2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowUpRight, Circle, EyeOff, Highlighter, ImagePlus, Link2, MessageSquare, Minus, Pen, PenLine, Pencil, Redo2, Search, Square, Strikethrough, Trash2, Type, Underline, Undo2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { residualCounts } from '../lib/analyzer';
 import { PdfCanvas } from '../components/PdfView';
 import { Button, Card, Dropzone, Field, Input, Modal, Segmented } from '../components/ui';
 import { InlineJob, Page, loadPdfFile, outName } from '../components/Page';
-import { pageText, type PdfDoc } from '../lib/pdfjs';
+import { openPdf, pageText, type PageText, type PdfDoc, type TextBox } from '../lib/pdfjs';
 import { annotationId, validateLinkUrl, type AnnotationInfo, type AnnotationSpec } from '../lib/pdf/annotate';
 import type { NormBox } from '../lib/pdf/raster-core';
 import { errMessage } from '../lib/util';
@@ -30,7 +30,9 @@ type Tool =
   | 'link'
   | 'stamp'
   | 'redact'
-  | 'sign';
+  | 'sign'
+  | 'textedit'
+  | 'imageedit';
 
 /** Tools that write a real annotation object into the PDF. */
 const OBJECT_TOOL: Record<string, AnnotationSpec['type']> = {
@@ -64,7 +66,7 @@ const OBJECT_TOOLS = [
   ['freetext', 'Text', Type],
   ['comment', 'Comment', MessageSquare],
   ['link', 'Link', Link2],
-  ['stamp', 'Image stamp', ImagePlus],
+  ['stamp', 'Insert image', ImagePlus],
   ['sign', 'Signature', PenLine],
   ['redact', 'Redact', EyeOff],
 ] as const;
@@ -252,6 +254,15 @@ export default function Annotate() {
   const [linkUrl, setLinkUrl] = useState('https://');
   const [stamp, setStamp] = useState<{ bytes: Uint8Array; url: string; kind: 'png' | 'jpg'; aspect: number } | null>(null);
   const stampRef = useRef<HTMLInputElement>(null);
+  const replaceRef = useRef<HTMLInputElement>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editText, setEditText] = useState('');
+  const [editUrl, setEditUrl] = useState('');
+  const [pageTextBoxes, setPageTextBoxes] = useState<PageText | null>(null);
+  const [textTarget, setTextTarget] = useState<{ box: TextBox; original: string; replacement: string } | null>(null);
+  const [textEdited, setTextEdited] = useState(false);
+  const imageBoxRef = useRef<NormBox | null>(null);
+  const imageEditRef = useRef<HTMLInputElement>(null);
   const loadSeq = useRef(0);
   // The page is drawn at the width of the column it sits in, so it always fits the screen it is on.
   const [measureRef, measured] = useMeasuredWidth();
@@ -294,6 +305,26 @@ export default function Annotate() {
     };
   }, [file, page]);
 
+  useEffect(() => {
+    if (!file || tool !== 'textedit') return;
+    let alive = true;
+    setPageTextBoxes(null);
+    setTextTarget(null);
+    void file.doc
+      .getPage(page + 1)
+      .then(async (p) => {
+        const text = await pageText(p);
+        p.cleanup();
+        if (alive) setPageTextBoxes(text);
+      })
+      .catch((e: unknown) => {
+        if (alive) toast({ kind: 'error', title: 'Could not read the text layer', message: errMessage(e) });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [file, page, tool]);
+
   const load = async (files: File[]): Promise<void> => {
     const f = files[0];
     if (!f) return;
@@ -304,6 +335,7 @@ export default function Annotate() {
       setPage(0);
       setForeign([]);
       setRemovedIds([]);
+      setTextEdited(false);
       const seq = ++loadSeq.current;
       const reader = enqueue(`Reading annotations in ${f.name}`, async (job) => job.work<AnnotationInfo[]>('annotate.read', { bytes }), { quiet: true });
       void reader.promise
@@ -340,6 +372,47 @@ export default function Annotate() {
     setTool('stamp');
   };
 
+  const editTarget = annots.find((a) => a.id === editingId) ?? null;
+  const startEdit = (a: Annot): void => {
+    setEditingId(a.id);
+    setEditText(a.text ?? '');
+    setEditUrl(a.url ?? '');
+  };
+  const saveEdit = (): void => {
+    if (!editTarget) return;
+    if (editTarget.type === 'link' && !validateLinkUrl(editUrl)) {
+      toast({ kind: 'error', title: 'Link needs a valid address', message: 'Use an https, http, mailto or tel link.' });
+      return;
+    }
+    commit(
+      annots.map((a) => {
+        if (a.id !== editTarget.id) return a;
+        if (a.type === 'link') return { ...a, url: editUrl.trim() };
+        return { ...a, text: editText };
+      }),
+    );
+    setEditingId(null);
+    toast({ kind: 'success', title: 'Annotation updated', message: 'Apply & save to write the change into the PDF.' });
+  };
+  const replaceStampImage = async (picked: File | undefined): Promise<void> => {
+    if (!picked || !editTarget) return;
+    if (picked.type !== 'image/png' && picked.type !== 'image/jpeg') {
+      toast({ kind: 'error', title: 'Unsupported image', message: 'Choose a PNG or JPEG image for the stamp.' });
+      return;
+    }
+    const bytes = new Uint8Array(await picked.arrayBuffer());
+    const url = URL.createObjectURL(picked);
+    const aspect = await new Promise<number>((resolve) => {
+      const image = new Image();
+      image.onload = () => resolve(image.naturalWidth > 0 && image.naturalHeight > 0 ? image.naturalWidth / image.naturalHeight : 1);
+      image.onerror = () => resolve(1);
+      image.src = url;
+    });
+    const kind = picked.type === 'image/png' ? 'png' : 'jpg';
+    commit(annots.map((a) => (a.id === editTarget.id ? { ...a, stamp: { bytes, url, kind, aspect } } : a)));
+    toast({ kind: 'success', title: 'Image replaced', message: 'Apply & save to write the new image into the PDF.' });
+  };
+
   const toNorm = (e: ReactPointerEvent): [number, number] => {
     const r = overlayRef.current?.getBoundingClientRect();
     if (!r) return [0, 0];
@@ -348,6 +421,21 @@ export default function Annotate() {
 
   const onDown = (e: ReactPointerEvent<HTMLDivElement>): void => {
     const [x, y] = toNorm(e);
+    if (tool === 'textedit') {
+      const hit = pageTextBoxes?.boxes
+        .filter((b) => {
+          const bx = b.x / pageTextBoxes.width;
+          const by = (pageTextBoxes.height - (b.y + b.h)) / pageTextBoxes.height;
+          return x >= bx && x <= bx + b.w / pageTextBoxes.width && y >= by && y <= by + b.h / pageTextBoxes.height;
+        })
+        .sort((a, b) => a.w * a.h - b.w * b.h)[0];
+      if (!hit) {
+        toast({ kind: 'info', title: 'Click directly on text', message: 'Choose a word or line highlighted on the page.' });
+        return;
+      }
+      setTextTarget({ box: hit, original: hit.str, replacement: hit.str });
+      return;
+    }
     if (tool === 'sign') {
       if (!sig) {
         setSigOpen(true);
@@ -383,6 +471,13 @@ export default function Annotate() {
     const y = Math.min(draft.y0, draft.y1);
     const w = Math.abs(draft.x1 - draft.x0);
     const h = Math.abs(draft.y1 - draft.y0);
+    const small = w < 0.01 && h < 0.01;
+    if (tool === 'imageedit') {
+      if (small) return;
+      imageBoxRef.current = { x, y, w, h };
+      imageEditRef.current?.click();
+      return;
+    }
     if (tool === 'ink') {
       if (draft.points.length < 4) return;
       const xs = draft.points.filter((_, i) => i % 2 === 0);
@@ -412,7 +507,6 @@ export default function Annotate() {
       ]);
       return;
     }
-    const small = w < 0.01 && h < 0.01;
     if (small && (tool === 'freetext' || tool === 'comment' || tool === 'link')) {
       const defaults = tool === 'comment' ? { w: 0.045, h: 0.032 } : tool === 'link' ? { w: 0.2, h: 0.03 } : { w: 0.26, h: 0.055 };
       if (tool === 'link') {
@@ -467,6 +561,104 @@ export default function Annotate() {
     ]);
   };
 
+  const replaceImage = async (picked: File | undefined): Promise<void> => {
+    const box = imageBoxRef.current;
+    if (!picked || !file || !box) return;
+    if (picked.type !== 'image/png' && picked.type !== 'image/jpeg') {
+      toast({ kind: 'error', title: 'Unsupported image', message: 'Choose a PNG or JPEG image.' });
+      return;
+    }
+    if (pageAnnots.length > 0 || foreign.some((f) => f.page === page)) {
+      toast({
+        kind: 'error',
+        title: 'Apply annotations on this page first',
+        message: 'Rebuilding a page replaces its annotations. Apply & save, then reopen the file to replace its images.',
+      });
+      return;
+    }
+    const pageNo = page;
+    const imgBytes = new Uint8Array(await picked.arrayBuffer());
+    const kind = picked.type === 'image/png' ? ('png' as const) : ('jpg' as const);
+    const j = enqueue(`Replace image on page ${pageNo + 1}`, async (job) => {
+      job.report(0.1, 'Rebuilding the page image');
+      return job.work<Uint8Array>('raster.replaceImage', { bytes: file.bytes, edits: [{ page: pageNo, box, bytes: imgBytes, kind }] });
+    });
+    setJobId(j.id);
+    j.promise
+      .then(async (out) => {
+        const doc = await openPdf(out);
+        setFile({ name: file.name, size: out.byteLength, bytes: out, doc });
+        imageBoxRef.current = null;
+        setRemovedIds([]);
+        setTextEdited(true);
+        toast({ kind: 'success', title: 'Image replaced', message: 'Click Apply & save to export the PDF.' });
+      })
+      .catch((e: unknown) => {
+        if (!(e instanceof Error && e.name === 'AbortError')) {
+          toast({ kind: 'error', title: 'Could not replace the image', message: errMessage(e) });
+        }
+      });
+  };
+
+  const replaceText = (): void => {
+    if (!file || !textTarget || !pageTextBoxes) return;
+    if (pageAnnots.length > 0 || foreign.some((f) => f.page === page)) {
+      toast({
+        kind: 'error',
+        title: 'Apply annotations on this page first',
+        message: 'Rebuilding a page replaces its annotations. Apply & save, then reopen the file to edit its text.',
+      });
+      return;
+    }
+    if (textTarget.replacement === textTarget.original) {
+      toast({ kind: 'info', title: 'No change', message: 'Type different text before replacing.' });
+      return;
+    }
+    const target = textTarget;
+    const pageNo = page;
+    const t = pageTextBoxes;
+    const j = enqueue(`Replace text on page ${pageNo + 1}`, async (job) => {
+      job.report(0.1, 'Rebuilding the page text');
+      return job.work<Uint8Array>('raster.replace', {
+        bytes: file.bytes,
+        edits: [
+          {
+            page: pageNo,
+            boxes: [
+              {
+                x: target.box.x / t.width,
+                y: (t.height - (target.box.y + target.box.h)) / t.height,
+                w: target.box.w / t.width,
+                h: target.box.h / t.height,
+                text: target.replacement,
+              },
+            ],
+          },
+        ],
+      });
+    });
+    setJobId(j.id);
+    j.promise
+      .then(async (out) => {
+        const doc = await openPdf(out);
+        setFile({ name: file.name, size: out.byteLength, bytes: out, doc });
+        setPageTextBoxes(null);
+        setTextTarget(null);
+        setRemovedIds([]);
+        setTextEdited(true);
+        toast({
+          kind: 'success',
+          title: 'Text replaced',
+          message: 'The page was rebuilt as a 2× image so the old text is gone. Click Apply & save to export.',
+        });
+      })
+      .catch((e: unknown) => {
+        if (!(e instanceof Error && e.name === 'AbortError')) {
+          toast({ kind: 'error', title: 'Could not replace the text', message: errMessage(e) });
+        }
+      });
+  };
+
   const findAndRedact = async (): Promise<void> => {
     if (!file) return;
     const list = PATTERNS.filter((p) => patterns.includes(p.id)).map((p) => p.re);
@@ -515,7 +707,7 @@ export default function Annotate() {
   };
 
   const apply = (): void => {
-    if (!file || (annots.length === 0 && removedIds.length === 0)) return;
+    if (!file || (annots.length === 0 && removedIds.length === 0 && !textEdited)) return;
     const { bytes, name } = file;
     const snapshot = annots;
     const redactedPages = new Set(snapshot.filter((a) => a.type === 'redact').map((a) => a.page));
@@ -546,6 +738,9 @@ export default function Annotate() {
       if (Object.keys(redactions).length > 0) {
         job.report(0.05, 'Burning redactions into the page pixels');
         base = await job.work<Uint8Array>('raster.redact', { bytes, pages: redactions });
+      }
+      if (snapshot.length === 0 && removedIds.length === 0) {
+        return { out: base, needles: [], manual: 0 };
       }
       const payload: AnnotationSpec[] = snapshot
         .filter((a) => a.type !== 'redact')
@@ -580,6 +775,7 @@ export default function Annotate() {
     j.promise
       .then(async ({ out, needles, manual }) => {
         void saveOutput(out, outName(name, '-annotated'));
+        setTextEdited(false);
         if (needles.length === 0) {
           toast({ kind: 'success', title: 'Saved as a new file', message: outName(name, '-annotated') });
           return;
@@ -640,7 +836,7 @@ export default function Annotate() {
       return <img key={a.id} src={a.sig.url} alt="Signature" className="pointer-events-none absolute" style={box} />;
     }
     if (a.type === 'stamp' && a.stamp) {
-      return <img key={a.id} src={a.stamp.url} alt="Image stamp" className="pointer-events-none absolute" style={box} />;
+      return <img key={a.id} src={a.stamp.url} alt="Inserted image" className="pointer-events-none absolute" style={box} />;
     }
     if (a.type === 'comment') {
       return (
@@ -699,7 +895,7 @@ export default function Annotate() {
           <Button size="sm" variant="ghost" icon={<Redo2 className="h-4 w-4" />} onClick={redo} disabled={hist.future.length === 0}>
             Redo
           </Button>
-          <Button size="sm" variant="primary" onClick={apply} disabled={annots.length === 0 && removedIds.length === 0}>
+          <Button size="sm" variant="primary" onClick={apply} disabled={annots.length === 0 && removedIds.length === 0 && !textEdited}>
             Apply & save
           </Button>
         </div>
@@ -741,6 +937,29 @@ export default function Annotate() {
                       style={{ left: `${f.x * 100}%`, top: `${f.y * 100}%`, width: `${f.w * 100}%`, height: `${f.h * 100}%` }}
                     />
                   ))}
+                {tool === 'textedit' && pageTextBoxes?.boxes.map((b, i) => (
+                  <div
+                    key={`textbox-${i}`}
+                    className="pointer-events-none absolute border border-dashed border-sky-400/60 bg-sky-400/5"
+                    style={{
+                      left: `${(b.x / pageTextBoxes.width) * 100}%`,
+                      top: `${((pageTextBoxes.height - (b.y + b.h)) / pageTextBoxes.height) * 100}%`,
+                      width: `${(b.w / pageTextBoxes.width) * 100}%`,
+                      height: `${(b.h / pageTextBoxes.height) * 100}%`,
+                    }}
+                  />
+                ))}
+                {textTarget && pageTextBoxes && (
+                  <div
+                    className="pointer-events-none absolute border-2 border-sky-500"
+                    style={{
+                      left: `${(textTarget.box.x / pageTextBoxes.width) * 100}%`,
+                      top: `${((pageTextBoxes.height - (textTarget.box.y + textTarget.box.h)) / pageTextBoxes.height) * 100}%`,
+                      width: `${(textTarget.box.w / pageTextBoxes.width) * 100}%`,
+                      height: `${(textTarget.box.h / pageTextBoxes.height) * 100}%`,
+                    }}
+                  />
+                )}
                 {pageAnnots.map(renderAnnot)}
               {drawn && (
                 <div
@@ -815,6 +1034,45 @@ export default function Annotate() {
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              aria-pressed={tool === 'textedit'}
+              onClick={() => setTool('textedit')}
+              className={cn('btn btn-sm w-full justify-start', tool === 'textedit' ? 'btn-primary' : 'btn-secondary')}
+            >
+              <Pencil className="h-4 w-4" />
+              Edit existing text
+            </button>
+            {tool === 'textedit' && (
+              <p className="text-xs text-muted">
+                Click a word or line on the page, type the replacement, then apply. The edited page becomes a 2× image; other pages stay vector.
+              </p>
+            )}
+            <button
+              type="button"
+              aria-pressed={tool === 'imageedit'}
+              onClick={() => setTool('imageedit')}
+              className={cn('btn btn-sm w-full justify-start', tool === 'imageedit' ? 'btn-primary' : 'btn-secondary')}
+            >
+              <ImagePlus className="h-4 w-4" />
+              Replace existing image
+            </button>
+            {tool === 'imageedit' && (
+              <p className="text-xs text-muted">
+                Drag a box around an image already on the page, then choose the replacement. The page is rebuilt at 2× resolution.
+              </p>
+            )}
+            <input
+              ref={imageEditRef}
+              type="file"
+              accept="image/png,image/jpeg"
+              className="hidden"
+              aria-label="Choose a replacement image"
+              onChange={(e) => {
+                void replaceImage(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
             {(tool === 'freetext' || tool === 'comment') && (
               <Field label={tool === 'comment' ? 'Comment' : 'Text'} hint={tool === 'comment' ? 'Stored as the annotation contents.' : 'Text is drawn inside the box.'}>
                 <Input value={noteText} onChange={(e) => setNoteText(e.target.value)} />
@@ -911,6 +1169,16 @@ export default function Annotate() {
                     {a.text || a.url || ''}
                     {a.loaded && <span className="ml-1 rounded bg-line/60 px-1 text-[10px] uppercase tracking-wide">saved</span>}
                   </span>
+                  {(['freetext', 'comment', 'link', 'stamp'] as const).includes(a.type as 'freetext') && (
+                    <button
+                      type="button"
+                      aria-label={`Edit ${a.type}`}
+                      className="btn btn-ghost btn-sm h-6 w-6 p-0"
+                      onClick={() => startEdit(a)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     aria-label="Delete annotation"
@@ -926,6 +1194,75 @@ export default function Annotate() {
               ))}
             </ul>
           </Card>
+
+          {textTarget && (
+            <Card className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold">Edit text on page {page + 1}</span>
+                <Button size="sm" variant="ghost" onClick={() => setTextTarget(null)}>
+                  Cancel
+                </Button>
+              </div>
+              <p className="break-words rounded-lg bg-line/30 px-2 py-1.5 text-xs text-muted">
+                <span className="font-medium text-ink">Original:</span> {textTarget.original}
+              </p>
+              <Field label="Replacement" hint="Drawn in Helvetica and fitted to the original box.">
+                <Input value={textTarget.replacement} onChange={(e) => setTextTarget({ ...textTarget, replacement: e.target.value })} autoFocus />
+              </Field>
+              <p className="text-xs text-muted">The page is rebuilt at 2× resolution so the original characters are removed from the file. Apply & save when done.</p>
+              <Button size="sm" variant="primary" onClick={replaceText} disabled={pageAnnots.length > 0 || foreign.some((f) => f.page === page)}>
+                Replace text
+              </Button>
+            </Card>
+          )}
+
+          {editTarget && (
+            <Card className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold">Edit {editTarget.type === 'stamp' ? 'image' : editTarget.type}</span>
+                <Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>
+                  Cancel
+                </Button>
+              </div>
+              {(editTarget.type === 'freetext' || editTarget.type === 'comment') && (
+                <Field label={editTarget.type === 'comment' ? 'Comment' : 'Text'} hint="Apply & save writes the new text into the PDF.">
+                  <Input value={editText} onChange={(e) => setEditText(e.target.value)} autoFocus />
+                </Field>
+              )}
+              {editTarget.type === 'link' && (
+                <Field label="Link address" hint="External web, mail or phone links only.">
+                  <Input value={editUrl} onChange={(e) => setEditUrl(e.target.value)} inputMode="url" autoFocus />
+                </Field>
+              )}
+              {editTarget.type === 'stamp' && (
+                <div className="space-y-2">
+                  <p className="text-xs text-muted">Replace the image; the stamp keeps its position and size.</p>
+                  <Button size="sm" variant="secondary" icon={<ImagePlus className="h-4 w-4" />} onClick={() => replaceRef.current?.click()}>
+                    Choose replacement image
+                  </Button>
+                  <input
+                    ref={replaceRef}
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    className="hidden"
+                    aria-label="Choose a replacement stamp image"
+                    onChange={(e) => {
+                      void replaceStampImage(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
+                </div>
+              )}
+              <div className="flex gap-2">
+                <Button size="sm" variant="primary" onClick={saveEdit} disabled={editTarget.type === 'stamp'}>
+                  Save changes
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>
+                  Done
+                </Button>
+              </div>
+            </Card>
+          )}
 
           <Card className="space-y-2">
             <div className="text-sm font-semibold">Existing in this PDF ({foreign.length})</div>
