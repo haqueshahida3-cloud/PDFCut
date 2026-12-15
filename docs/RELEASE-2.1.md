@@ -73,7 +73,7 @@ being submitted**; 2.1 supersedes it and keeps the same Product ID and package i
 | `npm run typecheck` | PASS (strict TypeScript) |
 | `npm run lint` | PASS, 0 errors (16 pre-existing React hook warnings) |
 | `npm test` | PASS, 353 tests / 16 files |
-| `npm run build` | PASS, `dist/index.html` 2,778.91 kB raw / 946.51 kB gzip |
+| `npm run build` | PASS, `dist/index.html` 2,779.06 kB raw / 946.55 kB gzip |
 | `npm run build:electron` | PASS, `dist-electron/cli.cjs` 1,005.3 kB |
 | `npm run check:budget` | PASS, renderer 2,714/3,400 kB raw, 922/1,150 kB gzip, CLI 1,005/1,600 kB |
 | CI run [49477799265](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/49477799265) | PASS — typecheck, lint, tests, build, Electron CLI, budget |
