@@ -45,8 +45,9 @@ being submitted**; 2.1 supersedes it and keeps the same Product ID and package i
   layer. Links, form fields and other interactive objects on the rebuilt page are flattened along with it.
 - If a page has annotations (including annotations from another tool), apply/remove them first; rebuilding
   a page replaces its annotation objects. PDFCut blocks the edit and explains this instead of deleting them.
-- Image replacement fits the chosen image into the drawn box; it is not a general image-object editor and
-  does not extract the original image.
+- Both page-rebuild operations are destructive inside the document: they cannot be undone after the worker
+  returns, so keep a copy of the original. Image replacement fits the chosen image into the drawn box; it is
+  not a general image-object editor and does not extract the original image.
 - Watermark removal remains out of scope.
 
 ## 2. Identity and version

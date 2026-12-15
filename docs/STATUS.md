@@ -32,7 +32,7 @@ submission. The feature work below is on top of the 2.0 baseline.
 | Edit existing PDF text | New Annotate tool reads the page text layer with pdf.js, lets the user click a text run, and replaces it through `raster.replace` / `replacePages` (page rebuilt as 2× JPEG, original text gone, other pages vector) — implemented; needs the Windows manual check in RELEASE-2.1 |
 | Replace existing image | New `raster.replaceImage` worker operation white-fills the drawn box, draws the chosen PNG/JPEG and rebuilds the page as a 2× JPEG — implemented; needs the Windows manual check |
 | Edit annotations | Text, comment, link and stamp annotations get an Edit action; text/URL changes and stamp replacement are committed to undo history and written by Apply & save — implemented |
-| Known limits | Text editing is per text run, Helvetica-only, does not reflow and removes the edited page's text layer; links and form fields on a rebuilt page are flattened; pages with annotations must be applied first; image replacement fits into a drawn box and does not extract the original image |
+| Known limits | Text editing is per text run, Helvetica-only, does not reflow and removes the edited page's text layer; links and form fields on a rebuilt page are flattened; pages with annotations must be applied first; image replacement fits into a drawn box and does not extract the original image; page rebuilds cannot be undone inside PDFCut |
 
 ### P1 — Convert: Word, Excel, PowerPoint, EPUB, SVG, rich HTML
 

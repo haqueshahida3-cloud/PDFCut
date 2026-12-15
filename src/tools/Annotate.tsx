@@ -1059,7 +1059,7 @@ export default function Annotate() {
             </button>
             {tool === 'imageedit' && (
               <p className="text-xs text-muted">
-                Drag a box around an image already on the page, then choose the replacement. The page is rebuilt at 2× resolution, so links and form fields on that page are flattened.
+                Drag a box around an image already on the page, then choose the replacement. The page is rebuilt at 2× resolution, so links and form fields on that page are flattened. This cannot be undone inside PDFCut; keep a copy of the original.
               </p>
             )}
             <input
@@ -1211,7 +1211,8 @@ export default function Annotate() {
               </Field>
               <p className="text-xs text-muted">
                 The page is rebuilt at 2× resolution so the original characters are removed from the file. Links, form
-                fields and other interactive objects on that page are flattened too. Apply & save when done.
+                fields and other interactive objects on that page are flattened too. This rebuild cannot be undone
+                inside PDFCut, so keep a copy of the original. Apply & save when done.
               </p>
               <Button size="sm" variant="primary" onClick={replaceText} disabled={pageAnnots.length > 0 || foreign.some((f) => f.page === page)}>
                 Replace text
