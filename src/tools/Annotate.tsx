@@ -1059,7 +1059,7 @@ export default function Annotate() {
             </button>
             {tool === 'imageedit' && (
               <p className="text-xs text-muted">
-                Drag a box around an image already on the page, then choose the replacement. The page is rebuilt at 2× resolution.
+                Drag a box around an image already on the page, then choose the replacement. The page is rebuilt at 2× resolution, so links and form fields on that page are flattened.
               </p>
             )}
             <input
@@ -1209,7 +1209,10 @@ export default function Annotate() {
               <Field label="Replacement" hint="Drawn in Helvetica and fitted to the original box.">
                 <Input value={textTarget.replacement} onChange={(e) => setTextTarget({ ...textTarget, replacement: e.target.value })} autoFocus />
               </Field>
-              <p className="text-xs text-muted">The page is rebuilt at 2× resolution so the original characters are removed from the file. Apply & save when done.</p>
+              <p className="text-xs text-muted">
+                The page is rebuilt at 2× resolution so the original characters are removed from the file. Links, form
+                fields and other interactive objects on that page are flattened too. Apply & save when done.
+              </p>
               <Button size="sm" variant="primary" onClick={replaceText} disabled={pageAnnots.length > 0 || foreign.some((f) => f.page === page)}>
                 Replace text
               </Button>

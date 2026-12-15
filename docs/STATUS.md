@@ -32,7 +32,7 @@ submission. The feature work below is on top of the 2.0 baseline.
 | Edit existing PDF text | New Annotate tool reads the page text layer with pdf.js, lets the user click a text run, and replaces it through `raster.replace` / `replacePages` (page rebuilt as 2× JPEG, original text gone, other pages vector) — implemented; needs the Windows manual check in RELEASE-2.1 |
 | Replace existing image | New `raster.replaceImage` worker operation white-fills the drawn box, draws the chosen PNG/JPEG and rebuilds the page as a 2× JPEG — implemented; needs the Windows manual check |
 | Edit annotations | Text, comment, link and stamp annotations get an Edit action; text/URL changes and stamp replacement are committed to undo history and written by Apply & save — implemented |
-| Known limits | Text editing is per text run, Helvetica-only, does not reflow and removes the edited page's text layer; pages with annotations must be applied first; image replacement fits into a drawn box and does not extract the original image |
+| Known limits | Text editing is per text run, Helvetica-only, does not reflow and removes the edited page's text layer; links and form fields on a rebuilt page are flattened; pages with annotations must be applied first; image replacement fits into a drawn box and does not extract the original image |
 
 ### P1 — Convert: Word, Excel, PowerPoint, EPUB, SVG, rich HTML
 
@@ -95,7 +95,7 @@ checklist are in [RELEASE-2.1.md](RELEASE-2.1.md).
 | ESLint 9 | 0 errors, 16 warnings (React Compiler hook rules, tracked, see `eslint.config.js`) |
 | Unit and engine tests (Vitest) | 353 passing (16 files), including real OCR, qpdf WebAssembly encryption, OOXML round-trips, PDF annotation objects and rotation geometry, Android helpers, and all 210 configured locales (209 JSON files plus English as the source language) |
 | End-to-end tests (Playwright, Chromium) | 15 passing: compression, find & replace, automation, form fields, qpdf AES-256 worker encryption, Android phone viewer layout, dashboard, viewer, command palette, theme, RTL, and axe scans of dashboard, viewer and settings |
-| Production build | `npm run build` PASS (`dist/index.html` 2,778.79 kB raw / 946.42 kB gzip); `build:electron` PASS (1,005.3 kB CLI); `check:budget` PASS (2,714/3,400 kB raw, 922/1,150 kB gzip, 1,005/1,600 kB CLI) |
+| Production build | `npm run build` PASS (`dist/index.html` 2,778.91 kB raw / 946.51 kB gzip); `build:electron` PASS (1,005.3 kB CLI); `check:budget` PASS (2,714/3,400 kB raw, 922/1,150 kB gzip, 1,005/1,600 kB CLI) |
 | Security audit | Electron 45.7.0 has no open Windows/Linux advisories. `npm audit --omit=dev` reports one high in `pdfjs-dist` 5.6.205; the vulnerable scripting path is not used (no `PDFScriptingManager`, `isEvalSupported: false`, CSP blocks eval). This is a documented mitigation, **not a fix**; the mitigated risk is carried from 2.0.0 into 2.1.0. A [PDF.js 6.x upgrade assessment](PDFJS-6-UPGRADE-ASSESSMENT.md) remains separate and is not part of 2.1. |
 | Android build | Verified on GitHub Actions (`build-android.yml`): `./gradlew assembleDebug` builds and uploads `PDFCut-Android-debug` (~52.8 MB APK); see [Android](#android) |
 | Windows build (2.1) | **PASS** — run [49477795097](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/49477795097): NSIS + APPX, `verify-appx` PASS for `2.1.0.0`. Windows runtime testing is **PENDING** (W1 hard gate) |
