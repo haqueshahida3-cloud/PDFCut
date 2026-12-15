@@ -76,17 +76,17 @@ being submitted**; 2.1 supersedes it and keeps the same Product ID and package i
 | `npm run build` | PASS, `dist/index.html` 2,779.06 kB raw / 946.55 kB gzip |
 | `npm run build:electron` | PASS, `dist-electron/cli.cjs` 1,005.3 kB |
 | `npm run check:budget` | PASS, renderer 2,714/3,400 kB raw, 922/1,150 kB gzip, CLI 1,005/1,600 kB |
-| CI run [49477799265](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/49477799265) | PASS — typecheck, lint, tests, build, Electron CLI, budget |
-| Windows run [49477795097](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/49477795097) | PASS — NSIS + APPX, `verify-appx` (`2.1.0.0`) |
+| CI run [49478608360](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/49478608360) | PASS — typecheck, lint, tests, build, Electron CLI, budget |
+| Windows run [49478612189](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/49478612189) | PASS — NSIS + APPX, `verify-appx` (`2.1.0.0`) |
 | `npm audit --omit=dev` | 1 high — `pdfjs-dist` 5.6.205, mitigated but **not fixed** (same acceptance as 2.0) |
 
 ## 4. Windows package and runtime gates
 
 The Windows workflow (`.github/workflows/build-windows.yml`) built **NSIS + APPX** for `2.1.0`, ran
-`verify-appx`, and uploaded the `PDFCut-Microsoft-Store` (175,548,721-byte archive) and
-`PDFCut-Windows-Installer` (130,628,909-byte archive) artifacts.
+`verify-appx`, and uploaded the `PDFCut-Microsoft-Store` (175,548,874-byte archive) and
+`PDFCut-Windows-Installer` (130,630,305-byte archive) artifacts.
 
-- Windows run: [49477795097](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/49477795097) — **PASS**
+- Windows run: [49478612189](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/49478612189) — **PASS**
 - Manifest: `NAHER.PDFCut`, x64, `CN=8E119CC8-6BE6-4B1F-BFE0-F2432A28428D`, `2.1.0.0`,
   `Windows.Desktop` 17763–26100, `runFullTrust` only, **50** tile assets
 - APPX size: **167.6 MB** (below the Store 25 GB limit)
