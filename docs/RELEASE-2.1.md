@@ -3,10 +3,10 @@
 PDFCut 2.1 is the next Microsoft Store submission. **2.0 was built and verified but is deliberately not
 being submitted**; 2.1 supersedes it and keeps the same Product ID and package identity.
 
-> **Release status (2026-12-07): candidate, not uploaded.** The 2.1 code is implemented on the feature
-> branch, the local quality gates pass, and the Windows workflow still has to produce and verify the
-> `2.1.0.0` APPX. Nothing is uploaded to Partner Center and nothing is submitted to certification.
-> **W1 (Windows 10 1809, build 17763) remains a hard gate** and has not been tested yet.
+> **Release status (2026-12-07): candidate, not uploaded.** The 2.1 code is implemented, the local and CI
+> quality gates pass, and the Windows workflow built and verified the `2.1.0.0` APPX. Nothing is uploaded to
+> Partner Center and nothing is submitted to certification. **W1 (Windows 10 1809, build 17763) remains a
+> hard gate** and has not been tested yet.
 
 ## 1. What is new in 2.1
 
@@ -75,13 +75,21 @@ being submitted**; 2.1 supersedes it and keeps the same Product ID and package i
 | `npm run build` | PASS, `dist/index.html` 2,778.79 kB raw / 946.42 kB gzip |
 | `npm run build:electron` | PASS, `dist-electron/cli.cjs` 1,005.3 kB |
 | `npm run check:budget` | PASS, renderer 2,714/3,400 kB raw, 922/1,150 kB gzip, CLI 1,005/1,600 kB |
+| CI run [49477799265](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/49477799265) | PASS — typecheck, lint, tests, build, Electron CLI, budget |
+| Windows run [49477795097](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/49477795097) | PASS — NSIS + APPX, `verify-appx` (`2.1.0.0`) |
 | `npm audit --omit=dev` | 1 high — `pdfjs-dist` 5.6.205, mitigated but **not fixed** (same acceptance as 2.0) |
 
 ## 4. Windows package and runtime gates
 
-The Windows workflow (`.github/workflows/build-windows.yml`) must build **NSIS + APPX** for `2.1.0`, run
-`verify-appx`, and upload the `PDFCut-Microsoft-Store` and `PDFCut-Windows-Installer` artifacts. The exact
-run ID and package sizes are recorded here after the run.
+The Windows workflow (`.github/workflows/build-windows.yml`) built **NSIS + APPX** for `2.1.0`, ran
+`verify-appx`, and uploaded the `PDFCut-Microsoft-Store` (175,548,721-byte archive) and
+`PDFCut-Windows-Installer` (130,628,909-byte archive) artifacts.
+
+- Windows run: [49477795097](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/49477795097) — **PASS**
+- Manifest: `NAHER.PDFCut`, x64, `CN=8E119CC8-6BE6-4B1F-BFE0-F2432A28428D`, `2.1.0.0`,
+  `Windows.Desktop` 17763–26100, `runFullTrust` only, **50** tile assets
+- APPX size: **167.6 MB** (below the Store 25 GB limit)
+- Expected file names: `PDFCut-2.1.0.appx` and `PDFCut-Setup-2.1.0.exe`
 
 **W1 — Windows 10 1809 is a hard gate before submission.** The 2.1 delta must be added to the existing
 Windows checklist:
