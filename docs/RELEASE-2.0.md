@@ -1,5 +1,9 @@
 # PDFCut 2.0 — release strategy
 
+> **Superseded.** PDFCut 2.0 was built and verified but is **not** submitted. **2.1 is the next Microsoft
+> Store submission**; see [RELEASE-2.1.md](RELEASE-2.1.md). This document remains as the 2.0 build record
+> and as the source of the unchanged identity, packaging and runtime-gate requirements.
+
 This document is the release contract for PDFCut 2.0. It replaces the multi-platform plan that was in place
 for 1.x. Everything else in the 2.0 plan (offline processing, no new runtime dependencies, one PR per phase,
 green gates) still applies.

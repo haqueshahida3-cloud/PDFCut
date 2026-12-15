@@ -1,5 +1,10 @@
 # PDFCut 2.0 — Windows test checklist and results
 
+> **2.1 is the next submission.** This checklist still covers the inherited runtime matrix and W1 gate, but
+> the 2.1 delta (image ordering, text/image editing, annotation editing) must also be run from
+> [RELEASE-2.1.md](RELEASE-2.1.md). Package version and the Windows run ID for 2.1 are recorded there and
+> in [STATUS.md](STATUS.md).
+
 Status: **NOT RUN**. No Windows machine is available; development is on Linux Mint. Everything in the
 “Runtime” sections is **PENDING**. The package build results below are real CI results, not runtime tests.
 

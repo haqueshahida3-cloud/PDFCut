@@ -2,13 +2,55 @@
 
 All notable changes to PDFCut are documented here. The project follows
 [Semantic Versioning](https://semver.org/). Microsoft Store packages use the four-part
-form `MAJOR.MINOR.PATCH.0`, so `package.json` `2.0.0` becomes AppX `2.0.0.0`.
+form `MAJOR.MINOR.PATCH.0`, so `package.json` `2.1.0` becomes AppX `2.1.0.0`.
+
+## [2.1.0] — 2026-12-07
+
+The next Microsoft Store submission. PDFCut 2.0 was built and verified but is **not** submitted; 2.1
+supersedes it. Store identity, OS bounds and the published 1.0.1 are unchanged. Publication is still
+pending the Windows runtime checklist, including the Windows 10 1809 (W1) hard gate.
+
+### Added
+
+- **Image page ordering** in Convert → “Images → PDF (JPG/PNG)”: move pages up/down, remove a page and sort
+  by file name before conversion. JPG, PNG, WebP, GIF and BMP are accepted.
+- **Edit existing PDF text** in Annotate: click a word or line in the text layer, type the replacement and
+  apply. The edited page is rebuilt as a 2× JPEG, so the original text is removed from the file; other pages
+  stay vector. The edited page has no text layer until OCR is run again.
+- **Replace existing PDF images** in Annotate: drag a box around an image and choose a PNG or JPEG. The page
+  is rebuilt at 2× with the replacement drawn into the box; the original image object is removed.
+- **Edit annotations** in Annotate: text, comment, link and stamp annotations can be edited in place
+  (including replacing a stamp image) and saved with **Apply & save**; edits are undoable.
+
+### Changed
+
+- Convert tab labels now name the requested formats directly: “Images → PDF (JPG/PNG)” and
+  “HTML/TXT/Office → PDF”.
+- The image stamp tool is labelled **Insert image**; **Replace existing image** is a separate tool.
+- Version bumped to `2.1.0` (AppX `2.1.0.0`).
+
+### Security
+
+- Same Electron 45.7.0 runtime and same PDF.js 5.6.205 mitigation as 2.0: the advisory is **not fixed**;
+  the vulnerable scripting path is not reachable through PDFCut. The separate PDF.js 6.x upgrade remains
+  deferred.
+
+### Known limits
+
+- Text editing handles one text run at a time and does not reflow paragraphs or match the original font.
+  Pages with annotations (including third-party annotations) must be applied/cleared first; PDFCut blocks
+  the rebuild instead of deleting them.
+- Image replacement fits the new image into the drawn box; it is not a general image editor and does not
+  extract the original image.
+- HTML import lays out text and structure only; CSS layout, scripts and images are skipped and reported.
+- **Windows runtime compatibility is not claimed yet.** W1 on Windows 10 1809 and the Windows 11 matrix are
+  pending and remain hard gates before Partner Center submission.
 
 ## [2.0.0] — 2026-12-07
 
 Prepared for the Microsoft Store as an update to the existing listing (Product ID
-`9MTH3JPXKRT7`). Store identity, publisher and 1.0.1 are unchanged. Publication is pending
-the Windows runtime checklist, including the Windows 10 1809 (W1) hard gate.
+`9MTH3JPXKRT7`). Store identity, publisher and 1.0.1 are unchanged. **Not submitted:** 2.1 supersedes
+this release. The 2.0 packages and verification remain as build evidence only.
 
 ### Added
 
@@ -69,7 +111,7 @@ the Windows runtime checklist, including the Windows 10 1809 (W1) hard gate.
 ### Not part of 2.0
 
 - Phase 4 features (image insert/replace, text-run editing, watermark removal and the
-  remaining editor work) are paused until 2.0 ships.
+  remaining editor work) were paused for 2.0; text-run editing and image replacement arrive in 2.1.
 - Android, Linux and macOS 2.0 packages and Store listings.
 - Automatic Store submission, signing outside the Store, or any cloud conversion service.
 

@@ -7,7 +7,7 @@ import { runQpdf } from '../lib/pdf/qpdf';
 import { analyzeStructure } from '../lib/pdf/analyze';
 import { structureFacts } from '../lib/pdf/a11y';
 import { createFields, fillFields, flattenForms, inspectForms, type NewField } from '../lib/pdf/forms';
-import { rasterCompress, redactPages, replacePages, type CompressOpts, type NormBox, type ReplaceEdit } from '../lib/pdf/raster-core';
+import { rasterCompress, redactPages, replacePages, type CompressOpts, type NormBox, type ReplaceEdit, replaceImagePages, type ImageReplaceEdit } from '../lib/pdf/raster-core';
 import { flattenAnnotations, readAnnotations, writeAnnotations, type AnnotationSpec, type WriteOptions } from '../lib/pdf/annotate';
 
 interface Request {
@@ -61,6 +61,7 @@ const handlers: Record<string, (payload: any, ctx: ops.Ctx) => Promise<unknown>>
   'raster.compress': (p, c) => rasterCompress(p.bytes, p.opts as CompressOpts, c),
   'raster.redact': (p, c) => redactPages(p.bytes, p.pages as Record<number, NormBox[]>, c),
   'raster.replace': (p, c) => replacePages(p.bytes, p.edits as ReplaceEdit[], c),
+  'raster.replaceImage': (p, c) => replaceImagePages(p.bytes, p.edits as ImageReplaceEdit[], c),
   'analyze.structure': (p) => analyzeStructure(p.bytes),
   'a11y.structure': (p) => structureFacts(p.bytes),
   'forms.inspect': (p) => inspectForms(p.bytes),

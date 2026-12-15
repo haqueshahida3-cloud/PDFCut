@@ -1,7 +1,7 @@
 // Convert: PDF to PNG/JPEG/WebP (zip), images to PDF, PDF to text/Markdown/HTML, text/Markdown to PDF,
 // (PDFCut 2.0) PDF to Word/Excel/PowerPoint/EPUB/SVG/rich HTML, written locally by lib/convert, and the
 // reverse direction — Word/Excel/PowerPoint/HTML/Markdown/text to PDF — read and laid out by lib/import.
-import { RefreshCw } from 'lucide-react';
+import { ArrowDown, ArrowUp, RefreshCw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button, Card, Dropzone, Field, Input, Segmented, Select, Toggle } from '../components/ui';
 import { InlineJob, Page, loadPdfFile, outName, readFileBytes, zipFiles } from '../components/Page';
@@ -131,6 +131,24 @@ function ImagesToPdf() {
   const [dpi, setDpi] = useState('150');
   const [jobId, setJobId] = useState<string | null>(null);
 
+  const move = (index: number, delta: number): void => {
+    setFiles((prev) => {
+      const target = index + delta;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  };
+  const removeAt = (index: number): void => {
+    setFiles((prev) => prev.filter((_, i) => i !== index));
+  };
+  const sortByName = (): void => {
+    setFiles((prev) =>
+      [...prev].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })),
+    );
+  };
+
   const run = (): void => {
     if (files.length === 0) return;
     const list = files;
@@ -182,6 +200,33 @@ function ImagesToPdf() {
         onFiles={(f) => setFiles((prev) => [...prev, ...f])}
         compact
       />
+      {files.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-muted">Page order — move or remove images before creating the PDF.</p>
+            <Button size="sm" variant="ghost" onClick={sortByName} disabled={files.length < 2}>
+              Sort by name
+            </Button>
+          </div>
+          <ol className="max-h-52 space-y-1.5 overflow-auto">
+            {files.map((f, i) => (
+              <li key={`${f.name}-${f.size}-${i}`} className="flex items-center gap-2 rounded-lg bg-line/30 px-2 py-1.5 text-xs">
+                <span className="w-6 shrink-0 text-right tabular-nums text-muted">{i + 1}.</span>
+                <span className="min-w-0 flex-1 truncate" title={f.name}>{f.name}</span>
+                <Button size="sm" variant="ghost" aria-label={`Move ${f.name} up`} disabled={i === 0} onClick={() => move(i, -1)}>
+                  <ArrowUp className="h-3.5 w-3.5" />
+                </Button>
+                <Button size="sm" variant="ghost" aria-label={`Move ${f.name} down`} disabled={i === files.length - 1} onClick={() => move(i, 1)}>
+                  <ArrowDown className="h-3.5 w-3.5" />
+                </Button>
+                <Button size="sm" variant="ghost" aria-label={`Remove ${f.name}`} onClick={() => removeAt(i)}>
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <Field label="Scan resolution (pixels per inch)">
           <Select value={dpi} onChange={(e) => setDpi(e.target.value)} className="w-48">
@@ -605,11 +650,11 @@ export default function Convert() {
         onChange={setTab}
         options={[
           { value: 'pdf-images', label: 'PDF → Images' },
-          { value: 'images-pdf', label: 'Images → PDF' },
+          { value: 'images-pdf', label: 'Images → PDF (JPG/PNG)' },
           { value: 'pdf-text', label: 'PDF → Text / Markdown / HTML' },
           { value: 'text-pdf', label: 'Text / Markdown → PDF' },
           { value: 'pdf-office', label: 'PDF → Office & web' },
-          { value: 'office-pdf', label: 'Office & web → PDF' },
+          { value: 'office-pdf', label: 'HTML/TXT/Office → PDF' },
         ]}
       />
       {tab === 'pdf-images' && <PdfToImages />}
