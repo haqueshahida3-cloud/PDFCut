@@ -120,13 +120,24 @@ jobs:
           $jsonPath = "$shot.json"
           if (Test-Path $jsonPath) { Write-Host "REPORT:"; Get-Content $jsonPath }
           if ($p.ExitCode -ne 0) {
+            $tail = ""
+            if (Test-Path $stdout) { $tail = (Get-Content $stdout -Raw) }
+            if (Test-Path $stderr) { $tail += (Get-Content $stderr -Raw) }
+            Write-Host "::error title=PDFCut self-test failed::$($tail -replace "`r?`n", ' | ')"
             throw "PDFCut self-test failed with exit code $($p.ExitCode)."
           }
           if (-not (Test-Path $jsonPath)) { throw "PDFCut self-test did not write its JSON report." }
           $json = Get-Content $jsonPath -Raw | ConvertFrom-Json
-          if (-not $json.ok) { throw "PDFCut self-test report says ok=false." }
+          $toolSummary = if ($json.tools) { "$($json.tools.distinct)/$($json.tools.clicked) headings=$($json.tools.headings -join ', ')" } else { "no tool report" }
+          if (-not $json.ok) {
+            Write-Host "::error title=PDFCut self-test ok=false::painted=$($json.painted) tools=$toolSummary"
+            throw "PDFCut self-test report says ok=false."
+          }
           if ($json.painted -lt 100) { throw "Viewer canvas did not paint the test PDF (painted=$($json.painted))." }
-          if (-not $json.tools -or $json.tools.distinct -lt 15) { throw "Only $($json.tools.distinct) of $($json.tools.clicked) tool screens rendered." }
+          if (-not $json.tools -or $json.tools.distinct -lt 15) {
+            Write-Host "::error title=PDFCut tool smoke test failed::tools=$toolSummary"
+            throw "Only $($json.tools.distinct) of $($json.tools.clicked) tool screens rendered."
+          }
           Write-Host "::notice title=PDFCut smoke test::readyMs=$($json.readyMs) fcpMs=$($json.fcpMs) loadMs=$($json.loadMs) painted=$($json.painted) tools=$($json.tools.distinct)/$($json.tools.clicked)"
 
       - name: Upload smoke-test evidence
