@@ -2,7 +2,7 @@ name: CI
 
 # Quality gate for every phase of the 2.0 work (and every future change):
 # strict typecheck, ESLint, the Vitest suite, the production build, the Electron CLI bundle
-# and the single-file bundle budget. Runs on pull requests and on main.
+# and the startup/total bundle budget. Runs on pull requests and on main.
 
 on:
   pull_request:

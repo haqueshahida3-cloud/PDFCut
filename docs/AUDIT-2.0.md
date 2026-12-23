@@ -80,7 +80,7 @@ processing-history and storage widgets, help & support and **About (version)** �
 
 ## 7. Standing risks
 
-1. **Bundle and RAM** — the single-file build inlines everything (budget gate: ≤ 3,400 kB raw / ≤ 1,150 kB gzip).
+1. **Bundle and RAM** — this audit measured the 2.0 single-file build (everything inlined). **Superseded in 2.1:** the build is code-split, startup is a small HTML + JS pair, and the budget gate now enforces both startup and total renderer budgets.
 2. **Fidelity expectations** — exports are text/structure level and say so in the UI.
 3. **Annotation semantics** — new features add real PDF annotation objects; the flatten path stays untouched.
 4. **Watermark removal** — only PDFCut-authored watermarks or user-confirmed layers, with preview and a history entry.
