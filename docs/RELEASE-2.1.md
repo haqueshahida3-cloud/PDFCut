@@ -77,7 +77,8 @@ being submitted**; 2.1 supersedes it and keeps the same Product ID and package i
 | `npm run build` | PASS — startup `index.html` + `assets/index-*.js` = **587 kB raw / 183 kB gzip**; all renderer assets 2,716 kB / 940 kB gzip |
 | `npm run build:electron` | PASS, `dist-electron/cli.cjs` 1,005.3 kB |
 | `npm run check:budget` | PASS, startup 587/900 kB raw and 183/320 kB gzip; renderer 2,716/3,600 kB raw, 940/1,250 kB gzip; CLI 1,005/1,600 kB |
-| Windows run [51393606271](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51393606271) | PASS — NSIS + APPX, `verify-appx` (`2.1.0.0`), packaged smoke test (painted page, 19/19 tools) |
+| CI run [51394939818](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51394939818) | PASS — typecheck, lint, 358 tests, Node entry-point checks, build, Electron CLI, budget |
+| Windows run [51395209626](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51395209626) | PASS — NSIS + APPX, `verify-appx` (`2.1.0.0`), packaged smoke test (painted page, shared worker ping, 19/19 tools) |
 | `npm audit --omit=dev` | 1 high — `pdfjs-dist` 5.6.205, mitigated but **not fixed** (same acceptance as 2.0) |
 
 ### Startup and responsiveness
@@ -92,12 +93,13 @@ retirement) instead of once per job.
 | First page render | uncapped device-pixel-ratio canvas | dpr capped at 1.25/2 with 3M/8M pixel budgets |
 | Operations worker | new worker per job | shared worker, warm-up on idle, reused across jobs |
 
-Windows run [51393606271](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51393606271) measured
+Windows run [51395209626](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51395209626) measured
 the packaged app on a real Windows runner with a generated one-page PDF:
 
-- `readyMs=352`, `fcpMs=388`, `loadMs=351` — the Diagnostics “startup under 2,000 ms” target is met with a
+- `readyMs=339`, `fcpMs=392`, `loadMs=338` — the Diagnostics “startup under 2,000 ms” target is met with a
   wide margin.
 - `painted=264` — the viewer canvas actually contains rendered page pixels, not just a mounted shell.
+- `worker=2` — the shared background worker answered a real ping after the viewer's annotation read.
 - `tools=19/19` — every lazy tool route was visited and rendered its heading, so no code-split chunk is
   missing from the package.
 - The shared operations worker answered a real ping, proving the separately emitted worker file loads and
@@ -111,13 +113,13 @@ The smoke test runs after the NSIS build (`.github/workflows/build-windows.yml`)
 
 The Windows workflow (`.github/workflows/build-windows.yml`) built **NSIS + APPX** for `2.1.0`, ran
 `verify-appx`, ran the packaged smoke test, and uploaded the `PDFCut-Microsoft-Store`
-(175,554,262-byte archive) and `PDFCut-Windows-Installer` (130,709,019-byte archive) artifacts.
+(175,553,334-byte archive) and `PDFCut-Windows-Installer` (130,708,671-byte archive) artifacts.
 
-- Windows run: [51393606271](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51393606271) — **PASS**
+- Windows run: [51395209626](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51395209626) — **PASS**
 - Manifest: `NAHER.PDFCut`, x64, `CN=8E119CC8-6BE6-4B1F-BFE0-F2432A28428D`, `2.1.0.0`,
   `Windows.Desktop` 17763–26100, `runFullTrust` only, **50** tile assets
 - APPX size: **167.6 MB** (below the Store 25 GB limit)
-- Smoke test: generated PDF opened, viewer painted (`painted=264`), shared worker answered, 19/19 tool screens rendered
+- Smoke test: generated PDF opened, viewer painted (`painted=264`), shared worker answered (`worker=2`), 19/19 tool screens rendered
 - Expected file names: `PDFCut-2.1.0.appx` and `PDFCut-Setup-2.1.0.exe`
 
 **W1 — Windows 10 1809 is a hard gate before submission.** The 2.1 delta must be added to the existing
