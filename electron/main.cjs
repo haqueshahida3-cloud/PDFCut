@@ -280,10 +280,11 @@ function runSelfTest() {
   wc.on('render-process-gone', (_event, details) => process.stdout.write(`RENDERER GONE ${JSON.stringify(details)}\n`));
   wc.once('did-finish-load', () => {
     setTimeout(async () => {
+      const wantsTools = Boolean(process.env.PDFCUT_SELFTEST_TOOLS);
       const guard = setTimeout(() => {
         process.stdout.write(`SELFTEST TIMEOUT loading=${wc.isLoading()} url=${wc.getURL()} crashed=${wc.isCrashed()}\n`);
         app.exit(4);
-      }, 15000);
+      }, wantsTools ? 45000 : 15000);
       try {
         const info = await mainWindow.webContents.executeJavaScript(
           `(() => {
@@ -302,11 +303,29 @@ function runSelfTest() {
             };
           })()`,
         );
+        let toolCheck = null;
+        if (process.env.PDFCUT_SELFTEST_TOOLS) {
+          // Click every sidebar entry and verify that each lazy route renders a heading. This catches a
+          // missing chunk in the packaged app, which a dependency-only build check cannot see.
+          toolCheck = await mainWindow.webContents.executeJavaScript(`(async () => {
+            const buttons = Array.from(document.querySelectorAll('aside[aria-label="Main navigation"] nav button'));
+            const headings = new Set();
+            for (const button of buttons) {
+              button.click();
+              await new Promise((resolve) => setTimeout(resolve, 400));
+              const heading = document.querySelector('main h1');
+              const text = heading && heading.textContent ? heading.textContent.trim() : '';
+              if (text) headings.add(text);
+            }
+            return { clicked: buttons.length, distinct: headings.size, headings: Array.from(headings) };
+          })()`);
+        }
         const image = await mainWindow.webContents.capturePage();
         fs.writeFileSync(selfTestOutput, image.toPNG());
         const wantsPdf = Boolean(process.env.PDFCUT_SELFTEST_PDF);
-        const ok = info.bridge && info.desktop === 'true' && info.text.length > 0 && (!wantsPdf || info.painted > 0);
-        const report = { ok, ...info, processStartupMs: Date.now() - startedAt, checkedAt: new Date().toISOString() };
+        const toolsOk = !toolCheck || (toolCheck.clicked >= 15 && toolCheck.distinct >= Math.min(15, toolCheck.clicked - 2));
+        const ok = info.bridge && info.desktop === 'true' && info.text.length > 0 && (!wantsPdf || info.painted > 0) && toolsOk;
+        const report = { ok, ...info, tools: toolCheck, processStartupMs: Date.now() - startedAt, checkedAt: new Date().toISOString() };
         fs.writeFileSync(`${selfTestOutput}.json`, `${JSON.stringify(report, null, 2)}\n`);
         process.stdout.write(`SELFTEST ${ok ? 'OK' : 'FAILED'} ${JSON.stringify(report)}\n`);
         app.exit(ok ? 0 : 2);

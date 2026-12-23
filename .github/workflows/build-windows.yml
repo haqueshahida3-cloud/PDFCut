@@ -105,6 +105,7 @@ jobs:
           $stderr = Join-Path $PWD "release/selftest.stderr.txt"
           $env:PDFCUT_SELFTEST = $shot
           $env:PDFCUT_SELFTEST_PDF = "1"
+          $env:PDFCUT_SELFTEST_TOOLS = "1"
           $pdf = Join-Path $PWD "release/selftest.pdf"
           $appArgs = @("--disable-gpu", "`"$pdf`"")
           Write-Host "Starting $exe $($appArgs -join ' ')"
@@ -125,7 +126,8 @@ jobs:
           $json = Get-Content $jsonPath -Raw | ConvertFrom-Json
           if (-not $json.ok) { throw "PDFCut self-test report says ok=false." }
           if ($json.painted -lt 100) { throw "Viewer canvas did not paint the test PDF (painted=$($json.painted))." }
-          Write-Host "::notice title=PDFCut smoke test::readyMs=$($json.readyMs) fcpMs=$($json.fcpMs) loadMs=$($json.loadMs) painted=$($json.painted)"
+          if (-not $json.tools -or $json.tools.distinct -lt 15) { throw "Only $($json.tools.distinct) of $($json.tools.clicked) tool screens rendered." }
+          Write-Host "::notice title=PDFCut smoke test::readyMs=$($json.readyMs) fcpMs=$($json.fcpMs) loadMs=$($json.loadMs) painted=$($json.painted) tools=$($json.tools.distinct)/$($json.tools.clicked)"
 
       - name: Upload smoke-test evidence
         if: always()
