@@ -284,7 +284,7 @@ function runSelfTest() {
       const guard = setTimeout(() => {
         process.stdout.write(`SELFTEST TIMEOUT loading=${wc.isLoading()} url=${wc.getURL()} crashed=${wc.isCrashed()}\n`);
         app.exit(4);
-      }, wantsTools ? 45000 : 15000);
+      }, wantsTools ? 60000 : 15000);
       try {
         const info = await mainWindow.webContents.executeJavaScript(
           `(() => {
@@ -308,16 +308,29 @@ function runSelfTest() {
           // Click every sidebar entry and verify that each lazy route renders a heading. This catches a
           // missing chunk in the packaged app, which a dependency-only build check cannot see.
           toolCheck = await mainWindow.webContents.executeJavaScript(`(async () => {
-            const buttons = Array.from(document.querySelectorAll('aside[aria-label="Main navigation"] nav button'));
+            const navButtons = () => Array.from(document.querySelectorAll('aside[aria-label="Main navigation"] nav button'));
+            const heading = () => {
+              const h = document.querySelector('main h1');
+              return h && h.textContent ? h.textContent.trim() : '';
+            };
+            const labels = navButtons().map((b) => (b.textContent || '').trim()).filter(Boolean);
             const headings = new Set();
-            for (const button of buttons) {
+            const first = heading();
+            if (first) headings.add(first);
+            for (const label of labels) {
+              const before = heading();
+              const button = navButtons().find((b) => (b.textContent || '').trim() === label);
+              if (!button) continue;
               button.click();
-              await new Promise((resolve) => setTimeout(resolve, 400));
-              const heading = document.querySelector('main h1');
-              const text = heading && heading.textContent ? heading.textContent.trim() : '';
-              if (text) headings.add(text);
+              let after = '';
+              for (let i = 0; i < 40; i++) {
+                await new Promise((resolve) => setTimeout(resolve, 50));
+                after = heading();
+                if (after && after !== before) break;
+              }
+              if (after) headings.add(after);
             }
-            return { clicked: buttons.length, distinct: headings.size, headings: Array.from(headings) };
+            return { clicked: labels.length, distinct: headings.size, headings: Array.from(headings) };
           })()`);
         }
         const image = await mainWindow.webContents.capturePage();

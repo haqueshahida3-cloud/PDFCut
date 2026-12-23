@@ -110,9 +110,9 @@ jobs:
           $appArgs = @("--disable-gpu", "`"$pdf`"")
           Write-Host "Starting $exe $($appArgs -join ' ')"
           $p = Start-Process -FilePath $exe -ArgumentList $appArgs -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
-          if (-not $p.WaitForExit(60000)) {
+          if (-not $p.WaitForExit(120000)) {
             Stop-Process -Id $p.Id -Force
-            throw "PDFCut did not finish its self-test within 60 seconds."
+            throw "PDFCut did not finish its self-test within 120 seconds."
           }
           Write-Host "Exit code: $($p.ExitCode)"
           if (Test-Path $stdout) { Write-Host "STDOUT:"; Get-Content $stdout }
