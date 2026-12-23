@@ -92,37 +92,23 @@ jobs:
       # Starts the packaged desktop app once on a real Windows runner, verifies that the shell and
       # renderer are alive, and records renderer startup timings. This catches a white screen,
       # a missing lazy chunk or a broken worker before the package reaches the Store.
+      - name: Generate smoke-test PDF
+        run: node scripts/make-smoke-pdf.mjs release/selftest.pdf
+
       - name: Smoke-test packaged app
         shell: pwsh
         run: |
-          # A real PDF is generated and opened so the test proves the viewer canvas paints, not just
-          # that the shell mounts. pdf-lib is already a production dependency.
-          $pdf = Join-Path $PWD "release/selftest.pdf"
-          $maker = Join-Path $env:RUNNER_TEMP "make-smoke-pdf.cjs"
-          @'
-          const fs = require('node:fs');
-          const { PDFDocument, StandardFonts } = require('pdf-lib');
-          (async () => {
-            const doc = await PDFDocument.create();
-            const page = doc.addPage([420, 595]);
-            const font = await doc.embedFont(StandardFonts.Helvetica);
-            page.drawText('PDFCut smoke test', { x: 40, y: 520, size: 24, font });
-            page.drawText('The viewer must render this page.', { x: 40, y: 480, size: 14, font });
-            fs.writeFileSync(process.argv[2], await doc.save());
-          })();
-          '@ | Set-Content -Path $maker -Encoding utf8
-          node $maker $pdf
-
-          Get-Item $pdf | Format-List FullName, Length
+          Get-Item "release/selftest.pdf" | Format-List FullName, Length
           $exe = Resolve-Path "release/win-unpacked/PDFCut.exe"
           $shot = Join-Path $PWD "release/selftest.png"
           $stdout = Join-Path $PWD "release/selftest.stdout.txt"
           $stderr = Join-Path $PWD "release/selftest.stderr.txt"
           $env:PDFCUT_SELFTEST = $shot
           $env:PDFCUT_SELFTEST_PDF = "1"
-          $args = @("--disable-gpu", "`"$pdf`"")
-          Write-Host "Starting $exe $($args -join ' ')"
-          $p = Start-Process -FilePath $exe -ArgumentList $args -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          $pdf = Join-Path $PWD "release/selftest.pdf"
+          $appArgs = @("--disable-gpu", "`"$pdf`"")
+          Write-Host "Starting $exe $($appArgs -join ' ')"
+          $p = Start-Process -FilePath $exe -ArgumentList $appArgs -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
           if (-not $p.WaitForExit(60000)) {
             Stop-Process -Id $p.Id -Force
             throw "PDFCut did not finish its self-test within 60 seconds."
