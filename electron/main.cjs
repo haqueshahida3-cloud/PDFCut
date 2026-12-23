@@ -281,28 +281,39 @@ function runSelfTest() {
   wc.once('did-finish-load', () => {
     setTimeout(async () => {
       const wantsTools = Boolean(process.env.PDFCUT_SELFTEST_TOOLS);
+      const wantsPdf = Boolean(process.env.PDFCUT_SELFTEST_PDF);
       const guard = setTimeout(() => {
         process.stdout.write(`SELFTEST TIMEOUT loading=${wc.isLoading()} url=${wc.getURL()} crashed=${wc.isCrashed()}\n`);
         app.exit(4);
       }, wantsTools ? 60000 : 15000);
       try {
-        const info = await mainWindow.webContents.executeJavaScript(
-          `(() => {
-            const nav = performance.getEntriesByType('navigation')[0];
-            const ready = performance.getEntriesByName('pdfcut:ready')[0];
-            const paint = performance.getEntriesByType('paint').find((p) => p.name === 'first-contentful-paint');
-            return {
-              bridge: !!(window.pdfcut && window.pdfcut.isElectron),
-              title: document.title,
-              text: document.body.innerText.slice(0, 120),
-              painted: (() => { const c = document.querySelector('canvas[aria-label^="Page"]'); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 64) { if (d[i] < 250 || d[i + 1] < 250 || d[i + 2] < 250) n++; } return n; })(),
-              desktop: document.documentElement.dataset.desktop || null,
-              loadMs: nav ? Math.round(nav.domContentLoadedEventEnd) : null,
-              readyMs: ready ? Math.round(ready.startTime) : null,
-              fcpMs: paint ? Math.round(paint.startTime) : null,
-            };
-          })()`,
-        );
+        const probe = () =>
+          mainWindow.webContents.executeJavaScript(
+            `(() => {
+              const nav = performance.getEntriesByType('navigation')[0];
+              const ready = performance.getEntriesByName('pdfcut:ready')[0];
+              const paint = performance.getEntriesByType('paint').find((p) => p.name === 'first-contentful-paint');
+              return {
+                bridge: !!(window.pdfcut && window.pdfcut.isElectron),
+                title: document.title,
+                text: document.body.innerText.slice(0, 120),
+                painted: (() => { const c = document.querySelector('canvas[aria-label^="Page"]'); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 64) { if (d[i] < 250 || d[i + 1] < 250 || d[i + 2] < 250) n++; } return n; })(),
+                desktop: document.documentElement.dataset.desktop || null,
+                loadMs: nav ? Math.round(nav.domContentLoadedEventEnd) : null,
+                readyMs: ready ? Math.round(ready.startTime) : null,
+                fcpMs: paint ? Math.round(paint.startTime) : null,
+              };
+            })()`,
+          );
+        let info = await probe();
+        // A cold Windows runner can take longer than the base wait to fetch and paint the first page.
+        if (wantsPdf && info.painted === 0) {
+          const deadline = Date.now() + 15000;
+          while (Date.now() < deadline && info.painted === 0) {
+            await new Promise((resolve) => setTimeout(resolve, 250));
+            info = await probe();
+          }
+        }
         let toolCheck = null;
         if (process.env.PDFCUT_SELFTEST_TOOLS) {
           // Click every sidebar entry and verify that each lazy route renders a heading. This catches a
@@ -335,7 +346,6 @@ function runSelfTest() {
         }
         const image = await mainWindow.webContents.capturePage();
         fs.writeFileSync(selfTestOutput, image.toPNG());
-        const wantsPdf = Boolean(process.env.PDFCUT_SELFTEST_PDF);
         const toolsOk = !toolCheck || (toolCheck.clicked >= 15 && toolCheck.distinct >= Math.min(15, toolCheck.clicked - 2));
         const ok = info.bridge && info.desktop === 'true' && info.text.length > 0 && (!wantsPdf || info.painted > 0) && toolsOk;
         const report = { ok, ...info, tools: toolCheck, processStartupMs: Date.now() - startedAt, checkedAt: new Date().toISOString() };
