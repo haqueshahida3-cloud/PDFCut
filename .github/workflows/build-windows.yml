@@ -113,33 +113,41 @@ jobs:
           '@ | Set-Content -Path $maker -Encoding utf8
           node $maker $pdf
 
+          Get-Item $pdf | Format-List FullName, Length
           $exe = Resolve-Path "release/win-unpacked/PDFCut.exe"
           $shot = Join-Path $PWD "release/selftest.png"
+          $stdout = Join-Path $PWD "release/selftest.stdout.txt"
+          $stderr = Join-Path $PWD "release/selftest.stderr.txt"
           $env:PDFCUT_SELFTEST = $shot
           $env:PDFCUT_SELFTEST_PDF = "1"
-          $p = Start-Process -FilePath $exe -ArgumentList @("--disable-gpu", "`"$pdf`"") -PassThru
+          $args = @("--disable-gpu", "`"$pdf`"")
+          Write-Host "Starting $exe $($args -join ' ')"
+          $p = Start-Process -FilePath $exe -ArgumentList $args -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
           if (-not $p.WaitForExit(60000)) {
             Stop-Process -Id $p.Id -Force
             throw "PDFCut did not finish its self-test within 60 seconds."
           }
+          Write-Host "Exit code: $($p.ExitCode)"
+          if (Test-Path $stdout) { Write-Host "STDOUT:"; Get-Content $stdout }
+          if (Test-Path $stderr) { Write-Host "STDERR:"; Get-Content $stderr }
           $jsonPath = "$shot.json"
-          if (Test-Path $jsonPath) { Get-Content $jsonPath }
+          if (Test-Path $jsonPath) { Write-Host "REPORT:"; Get-Content $jsonPath }
           if ($p.ExitCode -ne 0) {
             throw "PDFCut self-test failed with exit code $($p.ExitCode)."
           }
+          if (-not (Test-Path $jsonPath)) { throw "PDFCut self-test did not write its JSON report." }
           $json = Get-Content $jsonPath -Raw | ConvertFrom-Json
           if (-not $json.ok) { throw "PDFCut self-test report says ok=false." }
           if ($json.painted -lt 100) { throw "Viewer canvas did not paint the test PDF (painted=$($json.painted))." }
           Write-Host "::notice title=PDFCut smoke test::readyMs=$($json.readyMs) fcpMs=$($json.fcpMs) loadMs=$($json.loadMs) painted=$($json.painted)"
 
       - name: Upload smoke-test evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: PDFCut-Smoke-Test
-          path: |
-            release/selftest.png
-            release/selftest.png.json
-          if-no-files-found: error
+          path: release/selftest*
+          if-no-files-found: warn
 
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
