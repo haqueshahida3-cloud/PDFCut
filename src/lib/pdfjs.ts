@@ -32,7 +32,10 @@ let nestedWorker: pdfjs.PDFWorker | null = null;
  */
 function workerForThisContext(): pdfjs.PDFWorker | undefined {
   if (typeof window !== 'undefined') return undefined;
-  if (!nestedWorker) {
+  // PDFDocumentLoadingTask.destroy() also destroys an explicitly supplied worker, so a worker that
+  // outlives one document must be detected and replaced. Reusing a destroyed worker breaks the next
+  // conversion inside the long-lived background worker.
+  if (!nestedWorker || nestedWorker.destroyed) {
     nestedWorker = pdfjs.PDFWorker.create({ port: new Worker(pdfWorkerUrl(), { type: 'module' }) });
   }
   return nestedWorker;

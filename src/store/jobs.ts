@@ -2,7 +2,7 @@
 // Web Worker) and reports progress, ETA, pause/resume and cancel. Failed jobs can be retried, and every
 // finished job is written to the operation history.
 import { create } from 'zustand';
-import PdfWorker from '../workers/pdf.worker.ts?worker&inline';
+import PdfWorker from '../workers/pdf.worker.ts?worker';
 import { errMessage, log, uid } from '../lib/util';
 import { recordHistory } from './history';
 
@@ -84,6 +84,51 @@ function reportJob(id: string, progress: number, message?: string): void {
   patch(id, { progress: p, message: message ?? '', eta });
 }
 
+// One long-lived worker is reused for every background operation. Jobs run one at a time, so a
+// single worker is enough; reusing it avoids re-parsing pdf.js, pdf-lib and the OCR/PDF helpers on
+// every click, which was the main source of long freezes during conversion. The worker is retired
+// after a short idle period so a large document is not kept in memory forever.
+let sharedWorker: Worker | null = null;
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+let requestSeq = 0;
+
+function clearIdleTimer(): void {
+  if (idleTimer !== null) {
+    clearTimeout(idleTimer);
+    idleTimer = null;
+  }
+}
+
+function retireWorker(worker = sharedWorker): void {
+  clearIdleTimer();
+  if (sharedWorker === worker) sharedWorker = null;
+  worker?.terminate();
+}
+
+function workerInstance(): Worker {
+  clearIdleTimer();
+  if (!sharedWorker) sharedWorker = new PdfWorker();
+  return sharedWorker;
+}
+
+function scheduleWorkerRetirement(): void {
+  clearIdleTimer();
+  idleTimer = setTimeout(() => retireWorker(), 20_000);
+}
+
+/**
+ * Starts the background worker after the first paint, so opening a tool or converting a file does
+ * not pay the worker startup cost at click time. It is best-effort: the worker is created lazily
+ * anyway if this is skipped or killed by the idle timer.
+ */
+export function warmPdfWorker(): void {
+  if (sharedWorker) return;
+  const worker = workerInstance();
+  // The response is intentionally ignored; this only evaluates the worker's modules.
+  worker.postMessage({ id: 0, op: 'ping', payload: null });
+  scheduleWorkerRetirement();
+}
+
 function callWorker<T>(id: string, op: string, payload: unknown): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const it = internals.get(id);
@@ -91,35 +136,48 @@ function callWorker<T>(id: string, op: string, payload: unknown): Promise<T> {
       reject(abortError());
       return;
     }
-    const worker = new PdfWorker();
+    const worker = workerInstance();
+    const requestId = ++requestSeq;
     it.workers.add(worker);
-    if (it.paused) worker.postMessage({ type: 'pause' });
-    const cleanup = (): void => {
+    let settled = false;
+    const cleanup = (retire: boolean): void => {
+      if (settled) return;
+      settled = true;
       it.workers.delete(worker);
       it.ctl.signal.removeEventListener('abort', onAbort);
-      worker.terminate();
+      worker.onmessage = null;
+      worker.onerror = null;
+      if (retire) retireWorker(worker);
+      else {
+        // A paused worker must not stay paused for the next job.
+        worker.postMessage({ type: 'resume' });
+        scheduleWorkerRetirement();
+      }
     };
     const onAbort = (): void => {
-      cleanup();
+      cleanup(true);
       reject(abortError());
     };
     it.ctl.signal.addEventListener('abort', onAbort);
     worker.onmessage = (e: MessageEvent) => {
-      const m = e.data as { type: string; progress?: number; message?: string; result?: T };
+      const m = e.data as { id?: number; type: string; progress?: number; message?: string; result?: T };
+      if (m.id !== requestId) return;
       if (m.type === 'progress') reportJob(id, m.progress ?? 0, m.message);
       else if (m.type === 'done') {
-        cleanup();
+        cleanup(false);
         resolve(m.result as T);
       } else if (m.type === 'error') {
-        cleanup();
+        cleanup(false);
         reject(new Error(m.message ?? 'Operation failed'));
       }
     };
     worker.onerror = (ev: ErrorEvent) => {
-      cleanup();
+      cleanup(true);
       reject(new Error(ev.message || 'Background worker failed (possibly out of memory)'));
     };
-    worker.postMessage({ id: 0, op, payload });
+    if (it.paused) worker.postMessage({ type: 'pause' });
+    else worker.postMessage({ type: 'resume' });
+    worker.postMessage({ id: requestId, op, payload });
   });
 }
 

@@ -2,25 +2,30 @@
 /**
  * Bundle budget gate.
  *
- * PDFCut ships as a single inlined HTML file (`vite-plugin-singlefile`), and the Windows/Linux
- * packages must stay comfortable on a 4 GB RAM machine. Every 2.0 phase adds features, so this
- * script fails the build when the renderer outgrows its budget instead of letting it creep silently.
+ * The renderer is code-split: only the shell and the first screen are loaded at startup, every tool
+ * is a lazy chunk, and the heavy PDF worker is a separate file loaded on the first background job.
+ * This script caps both the startup files referenced by index.html and the total renderer assets, so
+ * a new import cannot silently turn the app back into one huge startup bundle.
  *
  * Run after `npm run build`:  npm run check:budget
- * Override for a deliberate bump:  PDFCUT_BUNDLE_KB=3600 PDFCUT_BUNDLE_GZIP_KB=1250 npm run check:budget
+ * Override for a deliberate bump:  PDFCUT_STARTUP_KB=1100 PDFCUT_BUNDLE_KB=3600 npm run check:budget
  */
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const bundlePath = path.join(root, 'dist', 'index.html');
+const dist = path.join(root, 'dist');
+const htmlPath = path.join(dist, 'index.html');
+const assetsDir = path.join(dist, 'assets');
 const cliPath = path.join(root, 'dist-electron', 'cli.cjs');
 
 const limits = {
-  raw: Number(process.env.PDFCUT_BUNDLE_KB ?? 3400) * 1024,
-  gzip: Number(process.env.PDFCUT_BUNDLE_GZIP_KB ?? 1150) * 1024,
+  startupRaw: Number(process.env.PDFCUT_STARTUP_KB ?? 900) * 1024,
+  startupGzip: Number(process.env.PDFCUT_STARTUP_GZIP_KB ?? 320) * 1024,
+  totalRaw: Number(process.env.PDFCUT_BUNDLE_KB ?? 3600) * 1024,
+  totalGzip: Number(process.env.PDFCUT_BUNDLE_GZIP_KB ?? 1250) * 1024,
   cli: Number(process.env.PDFCUT_CLI_KB ?? 1600) * 1024,
 };
 
@@ -32,23 +37,51 @@ const report = (label, actual, limit) => {
   if (!ok) failures.push(label);
 };
 
-if (!existsSync(bundlePath)) {
-  console.error(`dist/index.html is missing — run "npm run build" first.`);
+if (!existsSync(htmlPath)) {
+  console.error('dist/index.html is missing — run "npm run build" first.');
+  process.exit(1);
+}
+if (!existsSync(assetsDir)) {
+  console.error('dist/assets is missing — the build is not code-split.');
   process.exit(1);
 }
 
-const raw = statSync(bundlePath).size;
-const gzip = gzipSync(readFileSync(bundlePath), { level: 9 }).length;
-report('renderer bundle (raw)', raw, limits.raw);
-report('renderer bundle (gzip)', gzip, limits.gzip);
+const html = readFileSync(htmlPath);
+const htmlText = html.toString('utf8');
+const startupFiles = new Set();
+for (const match of htmlText.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)) {
+  startupFiles.add(path.join(dist, match[1].replace(/^\//, '')));
+}
+
+let startupRaw = html.length;
+let startupGzip = gzipSync(html, { level: 9 }).length;
+for (const file of startupFiles) {
+  if (!existsSync(file)) {
+    failures.push(`startup asset missing: ${path.relative(dist, file)}`);
+    continue;
+  }
+  startupRaw += statSync(file).size;
+  startupGzip += gzipSync(readFileSync(file), { level: 9 }).length;
+}
+
+const assets = readdirSync(assetsDir)
+  .filter((name) => /\.(?:js|css)$/.test(name))
+  .map((name) => path.join(assetsDir, name));
+let totalRaw = html.length;
+let totalGzip = gzipSync(html, { level: 9 }).length;
+for (const file of assets) {
+  totalRaw += statSync(file).size;
+  totalGzip += gzipSync(readFileSync(file), { level: 9 }).length;
+}
+
+console.log(`Startup files: index.html${startupFiles.size ? ` + ${startupFiles.size} entry asset(s)` : ''}`);
+report('startup bundle (raw)', startupRaw, limits.startupRaw);
+report('startup bundle (gzip)', startupGzip, limits.startupGzip);
+report('all renderer assets (raw)', totalRaw, limits.totalRaw);
+report('all renderer assets (gzip)', totalGzip, limits.totalGzip);
 
 if (existsSync(cliPath)) report('CLI bundle', statSync(cliPath).size, limits.cli);
 else console.log('SKIP  CLI bundle: dist-electron/cli.cjs not built yet');
-
-// The packaged app is a single file, so a stray source map or un-split chunk would show up as a
-// second HTML entry. Keep the assertion cheap but meaningful.
-const extraHtml = ['index.css', 'index.js'].filter((name) => existsSync(path.join(root, 'dist', name)));
-if (extraHtml.length > 0) failures.push(`unexpected split asset(s): ${extraHtml.join(', ')}`);
 
 if (failures.length > 0) {
   console.error(`\nBundle budget exceeded: ${failures.join(', ')}`);

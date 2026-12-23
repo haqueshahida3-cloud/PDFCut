@@ -286,13 +286,29 @@ function runSelfTest() {
       }, 15000);
       try {
         const info = await mainWindow.webContents.executeJavaScript(
-          `({ bridge: !!(window.pdfcut && window.pdfcut.isElectron), title: document.title, text: document.body.innerText.slice(0, 120), painted: (() => { const c = document.querySelector('canvas[aria-label^="Page"]'); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 64) { if (d[i] < 250 || d[i + 1] < 250 || d[i + 2] < 250) n++; } return n; })(), desktop: document.documentElement.dataset.desktop || null })`,
+          `(() => {
+            const nav = performance.getEntriesByType('navigation')[0];
+            const ready = performance.getEntriesByName('pdfcut:ready')[0];
+            const paint = performance.getEntriesByType('paint').find((p) => p.name === 'first-contentful-paint');
+            return {
+              bridge: !!(window.pdfcut && window.pdfcut.isElectron),
+              title: document.title,
+              text: document.body.innerText.slice(0, 120),
+              painted: (() => { const c = document.querySelector('canvas[aria-label^="Page"]'); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 64) { if (d[i] < 250 || d[i + 1] < 250 || d[i + 2] < 250) n++; } return n; })(),
+              desktop: document.documentElement.dataset.desktop || null,
+              loadMs: nav ? Math.round(nav.domContentLoadedEventEnd) : null,
+              readyMs: ready ? Math.round(ready.startTime) : null,
+              fcpMs: paint ? Math.round(paint.startTime) : null,
+            };
+          })()`,
         );
         const image = await mainWindow.webContents.capturePage();
         fs.writeFileSync(selfTestOutput, image.toPNG());
         const wantsPdf = Boolean(process.env.PDFCUT_SELFTEST_PDF);
         const ok = info.bridge && info.desktop === 'true' && info.text.length > 0 && (!wantsPdf || info.painted > 0);
-        process.stdout.write(`SELFTEST ${ok ? 'OK' : 'FAILED'} ${JSON.stringify({ ...info, startupMs: Date.now() - startedAt })}\n`);
+        const report = { ok, ...info, processStartupMs: Date.now() - startedAt, checkedAt: new Date().toISOString() };
+        fs.writeFileSync(`${selfTestOutput}.json`, `${JSON.stringify(report, null, 2)}\n`);
+        process.stdout.write(`SELFTEST ${ok ? 'OK' : 'FAILED'} ${JSON.stringify(report)}\n`);
         app.exit(ok ? 0 : 2);
       } catch (err) {
         process.stdout.write(`SELFTEST FAILED ${err.message}\n`);

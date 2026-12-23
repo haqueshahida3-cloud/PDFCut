@@ -83,11 +83,43 @@ jobs:
       - name: Check NSIS output
         shell: pwsh
         run: |
-          if (Test-Path "release") {
-            Get-ChildItem "release" -Filter "*.exe" -File
-          } else {
-            throw "release folder not found."
+          if (!(Test-Path "release")) { throw "release folder not found." }
+          Get-ChildItem "release" -Filter "*.exe" -File
+          if (!(Test-Path "release/win-unpacked/PDFCut.exe")) {
+            throw "release/win-unpacked/PDFCut.exe was not created; cannot smoke-test the packaged app."
           }
+
+      # Starts the packaged desktop app once on a real Windows runner, verifies that the shell and
+      # renderer are alive, and records renderer startup timings. This catches a white screen,
+      # a missing lazy chunk or a broken worker before the package reaches the Store.
+      - name: Smoke-test packaged app
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path "release/win-unpacked/PDFCut.exe"
+          $shot = Join-Path $PWD "release/selftest.png"
+          $env:PDFCUT_SELFTEST = $shot
+          $p = Start-Process -FilePath $exe -ArgumentList "--disable-gpu" -PassThru
+          if (-not $p.WaitForExit(60000)) {
+            Stop-Process -Id $p.Id -Force
+            throw "PDFCut did not finish its self-test within 60 seconds."
+          }
+          $jsonPath = "$shot.json"
+          if (Test-Path $jsonPath) { Get-Content $jsonPath }
+          if ($p.ExitCode -ne 0) {
+            throw "PDFCut self-test failed with exit code $($p.ExitCode)."
+          }
+          $json = Get-Content $jsonPath -Raw | ConvertFrom-Json
+          if (-not $json.ok) { throw "PDFCut self-test report says ok=false." }
+          Write-Host "::notice title=PDFCut smoke test::readyMs=$($json.readyMs) fcpMs=$($json.fcpMs) loadMs=$($json.loadMs) processStartupMs=$($json.processStartupMs) painted=$($json.painted)"
+
+      - name: Upload smoke-test evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: PDFCut-Smoke-Test
+          path: |
+            release/selftest.png
+            release/selftest.png.json
+          if-no-files-found: error
 
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
