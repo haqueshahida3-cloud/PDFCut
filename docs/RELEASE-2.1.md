@@ -5,7 +5,7 @@ being submitted**; 2.1 supersedes it and keeps the same Product ID and package i
 
 > **Release status (2026-12-07): candidate, not uploaded.** The 2.1 code is implemented, the local and CI
 > quality gates pass, and the Windows workflow built and verified the `2.1.0.0` APPX. The packaged-app smoke
-> test now opens a generated PDF, confirms the page canvas painted, and visits all 19 tool screens. Nothing
+> test now opens a generated PDF, confirms the page canvas painted, round-trips the shared background worker, and visits all 19 tool screens. Nothing
 > is uploaded to Partner Center and nothing is submitted to certification. **W1 (Windows 10 1809, build
 > 17763) remains a hard gate** and has not been tested yet.
 
@@ -73,11 +73,11 @@ being submitted**; 2.1 supersedes it and keeps the same Product ID and package i
 |------|--------|
 | `npm run typecheck` | PASS (strict TypeScript) |
 | `npm run lint` | PASS, 0 errors (16 pre-existing React hook warnings) |
-| `npm test` | PASS, 353 tests / 16 files |
-| `npm run build` | PASS — startup `index.html` + `assets/index-*.js` = **586 kB raw / 183 kB gzip**; all renderer assets 2,715 kB / 940 kB gzip |
+| `npm test` | PASS, 358 tests / 17 files |
+| `npm run build` | PASS — startup `index.html` + `assets/index-*.js` = **587 kB raw / 183 kB gzip**; all renderer assets 2,716 kB / 940 kB gzip |
 | `npm run build:electron` | PASS, `dist-electron/cli.cjs` 1,005.3 kB |
-| `npm run check:budget` | PASS, startup 586/900 kB raw and 183/320 kB gzip; renderer 2,715/3,600 kB raw, 940/1,250 kB gzip; CLI 1,005/1,600 kB |
-| Windows run [51392215976](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51392215976) | PASS — NSIS + APPX, `verify-appx` (`2.1.0.0`), packaged smoke test (painted page, 19/19 tools) |
+| `npm run check:budget` | PASS, startup 587/900 kB raw and 183/320 kB gzip; renderer 2,716/3,600 kB raw, 940/1,250 kB gzip; CLI 1,005/1,600 kB |
+| Windows run [51393606271](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51393606271) | PASS — NSIS + APPX, `verify-appx` (`2.1.0.0`), packaged smoke test (painted page, 19/19 tools) |
 | `npm audit --omit=dev` | 1 high — `pdfjs-dist` 5.6.205, mitigated but **not fixed** (same acceptance as 2.0) |
 
 ### Startup and responsiveness
@@ -88,18 +88,20 @@ retirement) instead of once per job.
 
 | Measurement | Before (2.1 initial candidate) | After (this build) |
 |-------------|-------------------------------|--------------------|
-| Startup bytes | 2,779 kB raw / 946.5 kB gzip | **586 kB raw / 183 kB gzip** (≈79 % less) |
+| Startup bytes | 2,779 kB raw / 946.5 kB gzip | **587 kB raw / 183 kB gzip** (≈79 % less) |
 | First page render | uncapped device-pixel-ratio canvas | dpr capped at 1.25/2 with 3M/8M pixel budgets |
 | Operations worker | new worker per job | shared worker, warm-up on idle, reused across jobs |
 
-Windows run [51392215976](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51392215976) measured
+Windows run [51393606271](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51393606271) measured
 the packaged app on a real Windows runner with a generated one-page PDF:
 
-- `readyMs=426`, `fcpMs=452`, `loadMs=425` — the Diagnostics “startup under 2,000 ms” target is met with a
+- `readyMs=352`, `fcpMs=388`, `loadMs=351` — the Diagnostics “startup under 2,000 ms” target is met with a
   wide margin.
 - `painted=264` — the viewer canvas actually contains rendered page pixels, not just a mounted shell.
 - `tools=19/19` — every lazy tool route was visited and rendered its heading, so no code-split chunk is
   missing from the package.
+- The shared operations worker answered a real ping, proving the separately emitted worker file loads and
+  responds in the packaged app.
 
 The smoke test runs after the NSIS build (`.github/workflows/build-windows.yml`) and uploads
 `PDFCut-Smoke-Test` evidence. These numbers come from the GitHub Windows runner, not from the Windows 10
@@ -109,13 +111,13 @@ The smoke test runs after the NSIS build (`.github/workflows/build-windows.yml`)
 
 The Windows workflow (`.github/workflows/build-windows.yml`) built **NSIS + APPX** for `2.1.0`, ran
 `verify-appx`, ran the packaged smoke test, and uploaded the `PDFCut-Microsoft-Store`
-(175,554,215-byte archive) and `PDFCut-Windows-Installer` (130,707,897-byte archive) artifacts.
+(175,554,262-byte archive) and `PDFCut-Windows-Installer` (130,709,019-byte archive) artifacts.
 
-- Windows run: [51392215976](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51392215976) — **PASS**
+- Windows run: [51393606271](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51393606271) — **PASS**
 - Manifest: `NAHER.PDFCut`, x64, `CN=8E119CC8-6BE6-4B1F-BFE0-F2432A28428D`, `2.1.0.0`,
   `Windows.Desktop` 17763–26100, `runFullTrust` only, **50** tile assets
 - APPX size: **167.6 MB** (below the Store 25 GB limit)
-- Smoke test: generated PDF opened, viewer painted (`painted=264`), 19/19 tool screens rendered
+- Smoke test: generated PDF opened, viewer painted (`painted=264`), shared worker answered, 19/19 tool screens rendered
 - Expected file names: `PDFCut-2.1.0.appx` and `PDFCut-Setup-2.1.0.exe`
 
 **W1 — Windows 10 1809 is a hard gate before submission.** The 2.1 delta must be added to the existing

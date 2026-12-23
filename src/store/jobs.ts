@@ -129,6 +129,41 @@ export function warmPdfWorker(): void {
   scheduleWorkerRetirement();
 }
 
+/**
+ * Sends a real round-trip to the shared worker. Used by the packaged smoke test to prove that the
+ * code-split worker file loads and answers inside the installed app, not just that the shell mounts.
+ */
+export function pingPdfWorker(timeoutMs = 10_000): Promise<number> {
+  return new Promise<number>((resolve, reject) => {
+    const worker = workerInstance();
+    const requestId = ++requestSeq;
+    let settled = false;
+    const onMessage = (e: MessageEvent): void => {
+      const m = e.data as { id?: number; type?: string; result?: number; message?: string };
+      if (m.id !== requestId) return;
+      if (m.type === 'done') finish();
+      else if (m.type === 'error') finish(new Error(m.message ?? 'Background worker failed'));
+    };
+    const onError = (ev: Event): void => finish(new Error((ev as ErrorEvent).message || 'Background worker failed'));
+    const finish = (error?: Error): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      worker.removeEventListener('message', onMessage);
+      worker.removeEventListener('error', onError);
+      if (error) reject(error);
+      else {
+        scheduleWorkerRetirement();
+        resolve(requestId);
+      }
+    };
+    const timer = setTimeout(() => finish(new Error('Background worker did not respond')), timeoutMs);
+    worker.addEventListener('message', onMessage);
+    worker.addEventListener('error', onError);
+    worker.postMessage({ id: requestId, op: 'ping', payload: null });
+  });
+}
+
 function callWorker<T>(id: string, op: string, payload: unknown): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const it = internals.get(id);

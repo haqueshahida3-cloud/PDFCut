@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- payloads cross the worker boundary; each handler's shape is documented by its caller */
-// Web Worker that runs heavy PDF work off the UI thread. Each job gets its own worker, so cancelling is
-// simply terminate(). Rasterization (pdf.js + OffscreenCanvas) and analysis run here too.
+// Web Worker that runs heavy PDF work off the UI thread. A single worker is reused across jobs; a job
+// is cancelled by terminating it, and the queue creates a fresh worker on the next run. Rasterization
+// (pdf.js + OffscreenCanvas) and analysis run here too.
 import '../polyfills'; // pdf.js (used for rasterization in this worker) needs Map.getOrInsertComputed
 import * as ops from '../lib/pdf/ops';
 import { runQpdf } from '../lib/pdf/qpdf';

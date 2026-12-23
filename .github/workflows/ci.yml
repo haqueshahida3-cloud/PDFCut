@@ -44,6 +44,12 @@ jobs:
       - name: Unit and engine tests
         run: npm test
 
+      - name: Check Node entry points
+        run: |
+          node --check electron/main.cjs
+          node --check scripts/check-budget.mjs
+          node --check scripts/make-smoke-pdf.mjs
+
       - name: Build web application
         run: npm run build
 

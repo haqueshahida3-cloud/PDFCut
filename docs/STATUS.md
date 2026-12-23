@@ -18,7 +18,7 @@ submission. The feature work below is on top of the 2.0 baseline.
 | OS bounds | Minimum Windows 10 1809 (`10.0.17763.0`); maximum tested Windows 11 24H2 (`10.0.26100.0`) |
 | Store identity | Unchanged: Product ID `9MTH3JPXKRT7`, `NAHER.PDFCut`, publisher `NAHER`, `CN=8E119CC8-6BE6-4B1F-BFE0-F2432A28428D` |
 | Package verification | `verify-appx` checks identity, publisher, version, architecture, OS bounds, capabilities, tiles and asar contents |
-| Windows packages | **PASS** — Windows run [51392215976](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51392215976): NSIS + APPX built; `verify-appx` PASS (`2.1.0.0`, x64, 17763/26100, `runFullTrust`, 50 assets, APPX 167.6 MB); packaged smoke test painted the viewer and rendered 19/19 tools |
+| Windows packages | **PASS** — Windows run [51393606271](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51393606271): NSIS + APPX built; `verify-appx` PASS (`2.1.0.0`, x64, 17763/26100, `runFullTrust`, 50 assets, APPX 167.6 MB); packaged smoke test painted the viewer, round-tripped the shared worker, and rendered 19/19 tools |
 | Windows runtime | **PENDING.** No Windows machine is available (development is on Linux Mint). **W1 (Windows 10 1809) is a hard gate before Partner Center submission.** The 2.1 delta and the inherited 2.0 steps are in [RELEASE-2.1.md](RELEASE-2.1.md) and [WINDOWS-TEST-CHECKLIST-2.0.md](WINDOWS-TEST-CHECKLIST-2.0.md) |
 | Partner Center | **Not uploaded, not submitted.** Manual action only, after approval |
 
@@ -93,12 +93,12 @@ checklist are in [RELEASE-2.1.md](RELEASE-2.1.md).
 |------|--------|
 | TypeScript (strict) | `npm run typecheck` passes |
 | ESLint 9 | 0 errors, 16 warnings (React Compiler hook rules, tracked, see `eslint.config.js`) |
-| Unit and engine tests (Vitest) | 353 passing (16 files), including real OCR, qpdf WebAssembly encryption, OOXML round-trips, PDF annotation objects and rotation geometry, Android helpers, and all 210 configured locales (209 JSON files plus English as the source language) |
+| Unit and engine tests (Vitest) | 358 passing (17 files), including image-page ordering, multi-image PDF page order, real OCR, qpdf WebAssembly encryption, OOXML round-trips, PDF annotation objects and rotation geometry, Android helpers, and all 210 configured locales (209 JSON files plus English as the source language) |
 | End-to-end tests (Playwright, Chromium) | 15 passing: compression, find & replace, automation, form fields, qpdf AES-256 worker encryption, Android phone viewer layout, dashboard, viewer, command palette, theme, RTL, and axe scans of dashboard, viewer and settings |
-| Production build | `npm run build` PASS (startup 586 kB raw / 183 kB gzip; renderer 2,715/3,600 kB raw, 940/1,250 kB gzip); `build:electron` PASS (1,005.3 kB CLI); `check:budget` PASS |
+| Production build | `npm run build` PASS (startup 587 kB raw / 183 kB gzip; renderer 2,716/3,600 kB raw, 940/1,250 kB gzip); `build:electron` PASS (1,005.3 kB CLI); `check:budget` PASS |
 | Security audit | Electron 45.7.0 has no open Windows/Linux advisories. `npm audit --omit=dev` reports one high in `pdfjs-dist` 5.6.205; the vulnerable scripting path is not used (no `PDFScriptingManager`, `isEvalSupported: false`, CSP blocks eval). This is a documented mitigation, **not a fix**; the mitigated risk is carried from 2.0.0 into 2.1.0. A [PDF.js 6.x upgrade assessment](PDFJS-6-UPGRADE-ASSESSMENT.md) remains separate and is not part of 2.1. |
 | Android build | Verified on GitHub Actions (`build-android.yml`): `./gradlew assembleDebug` builds and uploads `PDFCut-Android-debug` (~52.8 MB APK); see [Android](#android) |
-| Windows build (2.1) | **PASS** — run [51392215976](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51392215976): NSIS + APPX, `verify-appx` PASS for `2.1.0.0`, packaged smoke test (`readyMs=426`, `fcpMs=452`, `painted=264`, tools 19/19). Windows runtime testing is **PENDING** (W1 hard gate) |
+| Windows build (2.1) | **PASS** — run [51393606271](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51393606271): NSIS + APPX, `verify-appx` PASS for `2.1.0.0`, packaged smoke test (`readyMs=352`, `fcpMs=388`, `painted=264`, worker ping, tools 19/19). Windows runtime testing is **PENDING** (W1 hard gate) |
 | Packages | `npm run dist` produces `release/pdfcut_1.0.0_amd64.deb` and `release/PDFCut-1.0.0.AppImage` |
 | Installed package (Debian 12 test host) | Installed with `apt install ./…deb`; headless CLI works without a display; GUI opens a PDF and paints pixels; uninstall leaves no launcher link or AppArmor profile |
 

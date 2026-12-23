@@ -1,5 +1,5 @@
 // pdf.js helpers for the main thread: document loading, page rendering, text extraction,
-// outlines and metadata. Parsing runs in pdf.js's own worker (inlined into the bundle).
+// outlines and metadata. Parsing runs in pdf.js's own worker, served as a separate file from public/pdfjs.
 import * as pdfjs from 'pdfjs-dist';
 
 /**

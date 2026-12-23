@@ -129,16 +129,21 @@ jobs:
           if (-not (Test-Path $jsonPath)) { throw "PDFCut self-test did not write its JSON report." }
           $json = Get-Content $jsonPath -Raw | ConvertFrom-Json
           $toolSummary = if ($json.tools) { "$($json.tools.distinct)/$($json.tools.clicked) headings=$($json.tools.headings -join ', ')" } else { "no tool report" }
+          $workerSummary = if ($null -ne $json.workerPing) { "worker=$($json.workerPing)" } else { "worker=missing" }
           if (-not $json.ok) {
-            Write-Host "::error title=PDFCut self-test ok=false::painted=$($json.painted) tools=$toolSummary"
+            Write-Host "::error title=PDFCut self-test ok=false::painted=$($json.painted) $workerSummary tools=$toolSummary"
             throw "PDFCut self-test report says ok=false."
           }
           if ($json.painted -lt 100) { throw "Viewer canvas did not paint the test PDF (painted=$($json.painted))." }
           if (-not $json.tools -or $json.tools.distinct -lt 15) {
-            Write-Host "::error title=PDFCut tool smoke test failed::tools=$toolSummary"
+            Write-Host "::error title=PDFCut tool smoke test failed::tools=$toolSummary $workerSummary"
             throw "Only $($json.tools.distinct) of $($json.tools.clicked) tool screens rendered."
           }
-          Write-Host "::notice title=PDFCut smoke test::readyMs=$($json.readyMs) fcpMs=$($json.fcpMs) loadMs=$($json.loadMs) painted=$($json.painted) tools=$($json.tools.distinct)/$($json.tools.clicked)"
+          if ($null -eq $json.workerPing) {
+            Write-Host "::error title=PDFCut worker smoke test failed::$workerSummary"
+            throw "The shared background worker did not answer inside the packaged app."
+          }
+          Write-Host "::notice title=PDFCut smoke test::readyMs=$($json.readyMs) fcpMs=$($json.fcpMs) loadMs=$($json.loadMs) painted=$($json.painted) $workerSummary tools=$($json.tools.distinct)/$($json.tools.clicked)"
 
       - name: Upload smoke-test evidence
         if: always()

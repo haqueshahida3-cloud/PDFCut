@@ -8,6 +8,7 @@ import {
   cleanPdf,
   everyN,
   hexRgb,
+  imagePages,
   loadPdf,
   mergeFiles,
   rebuildPdf,
@@ -175,6 +176,26 @@ describe('stamping, metadata and text', () => {
   it('sets document metadata', async () => {
     const out = await setMetadata(await makePdf(1), { title: 'Quarterly report', author: 'Ada', subject: '', keywords: 'a, b', creator: '', producer: '' }, silentCtx);
     expect((await loadPdf(out)).getTitle()).toBe('Quarterly report');
+  });
+
+  it('imagePages keeps the supplied order and page sizes for a multi-image PDF', async () => {
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=',
+      'base64',
+    );
+    const out = await imagePages(
+      [
+        { bytes: png, kind: 'png', width: 100, height: 120 },
+        { bytes: png, kind: 'png', width: 220, height: 80 },
+        { bytes: png, kind: 'png', width: 300, height: 400 },
+      ],
+      silentCtx,
+    );
+    const doc = await PDFDocument.load(out);
+    expect(doc.getPageCount()).toBe(3);
+    expect(doc.getPage(0).getSize()).toEqual({ width: 100, height: 120 });
+    expect(doc.getPage(1).getSize()).toEqual({ width: 220, height: 80 });
+    expect(doc.getPage(2).getSize()).toEqual({ width: 300, height: 400 });
   });
 
   it('textToPdf paginates long text', async () => {

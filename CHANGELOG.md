@@ -24,7 +24,7 @@ pending the Windows runtime checklist, including the Windows 10 1809 (W1) hard g
 
 ### Changed
 
-- **Faster startup:** the single-file build was replaced by a code-split startup bundle (586 kB raw /
+- **Faster startup:** the single-file build was replaced by a code-split startup bundle (587 kB raw /
   (183 kB gzip, down from 2,779 kB / 946 kB) with lazy tool chunks.
 - **No per-job worker churn:** PDF operations now reuse one shared worker, warmed on idle and retired after
   a period of inactivity, instead of starting a new worker for every job.

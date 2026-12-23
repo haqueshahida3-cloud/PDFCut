@@ -165,7 +165,7 @@ function createWindow() {
     mainWindow = null;
   });
   mainWindow.webContents.on('did-fail-load', (_e, code, desc) => log(`load failed: ${code} ${desc}`));
-  mainWindow.loadURL(`${APP_ORIGIN}/index.html`);
+  mainWindow.loadURL(`${APP_ORIGIN}/index.html${process.env.PDFCUT_SELFTEST ? '?pdfcut-selftest=1' : ''}`);
 }
 
 function createTray() {
@@ -314,6 +314,12 @@ function runSelfTest() {
             info = await probe();
           }
         }
+        let workerPing = null;
+        if (process.env.PDFCUT_SELFTEST) {
+          workerPing = await mainWindow.webContents.executeJavaScript(
+            `window.__pdfcutSelftest ? window.__pdfcutSelftest.ping() : null`,
+          );
+        }
         let toolCheck = null;
         if (process.env.PDFCUT_SELFTEST_TOOLS) {
           // Click every sidebar entry and verify that each lazy route renders a heading. This catches a
@@ -347,8 +353,9 @@ function runSelfTest() {
         const image = await mainWindow.webContents.capturePage();
         fs.writeFileSync(selfTestOutput, image.toPNG());
         const toolsOk = !toolCheck || (toolCheck.clicked >= 15 && toolCheck.distinct >= Math.min(15, toolCheck.clicked - 2));
-        const ok = info.bridge && info.desktop === 'true' && info.text.length > 0 && (!wantsPdf || info.painted > 0) && toolsOk;
-        const report = { ok, ...info, tools: toolCheck, processStartupMs: Date.now() - startedAt, checkedAt: new Date().toISOString() };
+        const workerOk = !process.env.PDFCUT_SELFTEST || (typeof workerPing === 'number' && workerPing > 0);
+        const ok = info.bridge && info.desktop === 'true' && info.text.length > 0 && (!wantsPdf || info.painted > 0) && toolsOk && workerOk;
+        const report = { ok, ...info, workerPing, tools: toolCheck, processStartupMs: Date.now() - startedAt, checkedAt: new Date().toISOString() };
         fs.writeFileSync(`${selfTestOutput}.json`, `${JSON.stringify(report, null, 2)}\n`);
         process.stdout.write(`SELFTEST ${ok ? 'OK' : 'FAILED'} ${JSON.stringify(report)}\n`);
         app.exit(ok ? 0 : 2);
