@@ -4,6 +4,12 @@ All notable changes to PDFCut are documented here. The project follows
 [Semantic Versioning](https://semver.org/). Microsoft Store packages use the four-part
 form `MAJOR.MINOR.PATCH.0`, so `package.json` `2.1.0` becomes AppX `2.1.0.0`.
 
+## [2.1.1] — 2026-12-24
+
+- Let Electron handle the export destination prompt without synchronously waiting in the main process.
+- Open PDFs from slow or unavailable drives without a synchronous existence check. Read failures use the existing file-specific error message.
+- Queue incoming file requests while the desktop window reloads.
+
 ## [2.1.0] — 2026-12-07
 
 The next Microsoft Store submission. PDFCut 2.0 was built and verified but is **not** submitted; 2.1
