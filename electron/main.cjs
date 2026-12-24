@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const { promisify } = require('node:util');
 const os = require('node:os');
 const { fileURLToPath } = require('node:url');
-const { app, BrowserWindow, Tray, Menu, ipcMain, dialog, session, protocol, nativeImage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, session, protocol, nativeImage } = require('electron');
 
 const DIST_DIR = path.join(__dirname, '..', 'dist');
 const CLI_PATH = path.join(__dirname, '..', 'dist-electron', 'cli.cjs');
@@ -103,7 +103,7 @@ function parseOpenArgs(args, cwd = process.cwd()) {
       }
     }
     const abs = path.resolve(cwd, p);
-    if (/\.pdf$/i.test(abs) && fs.existsSync(abs)) paths.push(abs);
+    if (/\.pdf$/i.test(abs)) paths.push(abs);
   }
   return { tool, paths };
 }
@@ -131,6 +131,7 @@ function showWindow() {
 }
 
 function createWindow() {
+  rendererReady = false;
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 820,
@@ -163,6 +164,12 @@ function createWindow() {
   });
   mainWindow.on('closed', () => {
     mainWindow = null;
+  });
+  mainWindow.webContents.on('did-start-navigation', ({ isMainFrame, isSameDocument }) => {
+    if (isMainFrame && !isSameDocument) rendererReady = false;
+  });
+  mainWindow.webContents.on('render-process-gone', () => {
+    rendererReady = false;
   });
   mainWindow.webContents.on('did-fail-load', (_e, code, desc) => log(`load failed: ${code} ${desc}`));
   mainWindow.loadURL(`${APP_ORIGIN}/index.html${process.env.PDFCUT_SELFTEST ? '?pdfcut-selftest=1' : ''}`);
@@ -256,16 +263,10 @@ function registerIpc() {
 
 function installDownloads() {
   // Downloads ask where to save, instead of silently filling ~/Downloads.
-  session.defaultSession.on('will-download', (event, item) => {
-    const owner = BrowserWindow.getFocusedWindow() || mainWindow || undefined;
-    const target = dialog.showSaveDialogSync(owner, {
+  session.defaultSession.on('will-download', (_event, item) => {
+    item.setSaveDialogOptions({
       defaultPath: path.join(app.getPath('downloads'), item.getFilename()),
     });
-    if (!target) {
-      item.cancel();
-      return;
-    }
-    item.setSavePath(target);
   });
 }
 
