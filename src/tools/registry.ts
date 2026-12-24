@@ -45,6 +45,7 @@ export const TOOLS: ToolDef[] = [
   { id: 'ocr', group: 'optimize', icon: ScanText, keywords: ['ocr', 'text recognition', 'searchable', 'scan'], component: lazy(() => import('./Ocr')) },
   { id: 'extract', group: 'optimize', icon: Table, keywords: ['text', 'csv', 'table', 'attachments', 'fonts'], component: lazy(() => import('./Extract')) },
   { id: 'compare', group: 'optimize', icon: GitCompare, keywords: ['diff', 'compare', 'changes'], component: lazy(() => import('./Compare')) },
+  { id: 'Object editor', group: 'edit', icon: PenLine, keywords: ['text', 'image', 'vector', 'hyperlink', 'background'], component: lazy(() => import('./ObjectEditor')) },
   { id: 'annotate', group: 'edit', icon: PenLine, keywords: ['highlight', 'sign', 'redact', 'draw', 'note', 'annotate', 'text'], component: lazy(() => import('./Annotate')) },
   { id: 'replace', group: 'edit', icon: Replace, keywords: ['find', 'replace', 'search', 'text', 'edit'], component: lazy(() => import('./Replace')) },
   { id: 'forms', group: 'edit', icon: ListChecks, keywords: ['form', 'fields', 'fillable', 'acroform', 'flatten', 'checkbox'], component: lazy(() => import('./Forms')) },

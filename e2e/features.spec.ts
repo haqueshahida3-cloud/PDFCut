@@ -123,3 +123,26 @@ test('phone Android layout opens the drawer, loads a PDF in the viewer and offer
   expect(overflow).toBeLessThanOrEqual(0);
   expect(errors.filter((e) => !/Failed to load resource/.test(e))).toEqual([]);
 });
+
+test('object editor retains edits across undo, redo, download and reopen', async ({page})=>{
+  await page.goto('/');
+  await page.locator('aside').getByRole('button',{name:'Object editor',exact:true}).click();
+  await page.getByLabel('Open PDF').setInputFiles({name:'objects.pdf',mimeType:'application/pdf',buffer:await samplePdf()});
+  const objects=page.getByLabel('Page object');
+  await expect(objects).toBeVisible({timeout:30000});
+  const original=objects.getByRole('option',{name:/Sample page 1/});
+  await objects.selectOption(await original.getAttribute('value') as string);
+  await page.getByRole('textbox',{name:'Text',exact:true}).fill('Edited page');
+  await page.getByRole('button',{name:'Replace text in original font'}).click();
+  await expect(objects.getByRole('option',{name:/Edited page/})).toHaveCount(1);
+  await page.getByRole('button',{name:'Undo',exact:true}).click();
+  await expect(original).toHaveCount(1);
+  await page.getByRole('button',{name:'Redo',exact:true}).click();
+  await expect(objects.getByRole('option',{name:/Edited page/})).toHaveCount(1);
+  const pending=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Save PDF copy'}).click();
+  const path=await (await pending).path();
+  await page.getByLabel('Open PDF').setInputFiles(path!);
+  await expect(page.getByRole('button',{name:'Undo',exact:true})).toBeDisabled();
+  await expect(objects.getByRole('option',{name:/Edited page/})).toHaveCount(1);
+});

@@ -1,0 +1,85 @@
+import { beforeAll, expect, it } from 'vitest';
+import { init, type WrappedPdfiumModule } from '@embedpdf/pdfium';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { PDFDocument } from 'pdf-lib';
+import { nativePage } from './native';
+import { layoutPage } from './layout';
+
+let engine: WrappedPdfiumModule;
+const box = { x: 12, y: 20, w: 130, h: 50 };
+beforeAll(async () => {
+  const wasm = await readFile(createRequire(import.meta.url).resolve('@embedpdf/pdfium/pdfium.wasm'));
+  engine = await init({ wasmBinary: Uint8Array.from(wasm).buffer });
+  engine.PDFiumExt_Init();
+});
+async function blank() {
+  const doc = await PDFDocument.create();
+  doc.addPage([300, 400]);
+  doc.addPage();
+  return doc.save();
+}
+it('reopens styled searchable text, edits the original object, finds text and deletes it', async () => {
+  let bytes = (
+    await layoutPage(await blank(), 0, {
+      action: 'text',
+      value: 'Sample',
+      family: 'Times',
+      size: 15,
+      bold: true,
+      italic: true,
+      underline: true,
+      align: 'right',
+      color: '#335599',
+      box,
+    })
+  ).bytes;
+  const items = () => nativePage(engine, bytes, 0).items;
+  const text = items().find((i) => i.kind === 'text')!;
+  expect(text.text).toBe('Sample');
+  expect(text.x).toBeGreaterThan(box.x);
+  expect(items().some((i) => i.kind === 'path')).toBe(true);
+  bytes = nativePage(engine, bytes, 0, { action: 'replaceText', index: text.index, value: 'Changed' }).bytes;
+  expect(items().find((i) => i.kind === 'text')?.text).toBe('Changed');
+  bytes = nativePage(engine, bytes, 0, { action: 'find', search: 'ang', value: 'eck' }).bytes;
+  expect(items().find((i) => i.kind === 'text')?.text).toBe('Checked');
+  bytes = nativePage(engine, bytes, 0, { action: 'remove', index: text.index }).bytes;
+  expect(items().some((i) => i.kind === 'text')).toBe(false);
+});
+it('moves, resizes and colors a native vector, updates a background and preserves external links', async () => {
+  let bytes = (
+    await layoutPage(await blank(), 0, { action: 'shape', points: '0,0 1,0 1,1', color: '#3399cc', box })
+  ).bytes;
+  const vector = nativePage(engine, bytes, 0).items[0];
+  bytes = nativePage(engine, bytes, 0, {
+    action: 'transform',
+    index: vector.index,
+    box: { x: 60, y: 70, w: 100, h: 120 },
+  }).bytes;
+  expect(nativePage(engine, bytes, 0).items[0]).toMatchObject({
+    x: expect.closeTo(60),
+    y: expect.closeTo(70),
+    w: expect.closeTo(100),
+    h: expect.closeTo(120),
+  });
+  bytes = nativePage(engine, bytes, 0, { action: 'color', index: 0, color: '#ff7755' }).bytes;
+  for (const color of ['#ffffff', '#ccee33'])
+    bytes = (await layoutPage(bytes, 0, { action: 'background', color })).bytes;
+  expect(nativePage(engine, bytes, 0).items.filter((i) => i.kind === 'path')).toHaveLength(2);
+  bytes = (await layoutPage(bytes, 0, { action: 'link', url: 'https://example.org', box })).bytes;
+  const link = (await layoutPage(bytes, 0)).links[0];
+  bytes = (await layoutPage(bytes, 0, { action: 'link', index: link.index, url: 'https://example.com', box }))
+    .bytes;
+  expect((await layoutPage(bytes, 0)).links[0].text).toBe('https://example.com/');
+  bytes = (await layoutPage(bytes, 0, { action: 'unlink', index: link.index })).bytes;
+  expect((await layoutPage(bytes, 0)).links).toHaveLength(0);
+});
+it('inserts, replaces, crops and deletes a native image and keeps the second page', async () => {
+  const png = new Uint8Array(await readFile('electron/assets/icon.png'));
+  let bytes = (await layoutPage(await blank(), 0, { action: 'image', png, box })).bytes;
+  bytes = nativePage(engine, bytes, 0, { action: 'replaceImage', index: 0, png }).bytes;
+  bytes = nativePage(engine, bytes, 0, { action: 'crop', index: 0, margin: 10 }).bytes;
+  expect(nativePage(engine, bytes, 0).items[0]).toMatchObject({ kind: 'image', ...box });
+  bytes = nativePage(engine, bytes, 0, { action: 'remove', index: 0 }).bytes;
+  expect(nativePage(engine, bytes, 0)).toMatchObject({ items: [], count: 2 });
+});
