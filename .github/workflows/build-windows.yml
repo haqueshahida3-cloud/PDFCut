@@ -83,11 +83,75 @@ jobs:
       - name: Check NSIS output
         shell: pwsh
         run: |
-          if (Test-Path "release") {
-            Get-ChildItem "release" -Filter "*.exe" -File
-          } else {
-            throw "release folder not found."
+          if (!(Test-Path "release")) { throw "release folder not found." }
+          Get-ChildItem "release" -Filter "*.exe" -File
+          if (!(Test-Path "release/win-unpacked/PDFCut.exe")) {
+            throw "release/win-unpacked/PDFCut.exe was not created; cannot smoke-test the packaged app."
           }
+
+      # Starts the packaged desktop app once on a real Windows runner, verifies that the shell and
+      # renderer are alive, and records renderer startup timings. This catches a white screen,
+      # a missing lazy chunk or a broken worker before the package reaches the Store.
+      - name: Generate smoke-test PDF
+        run: node scripts/make-smoke-pdf.mjs release/selftest.pdf
+
+      - name: Smoke-test packaged app
+        shell: pwsh
+        run: |
+          Get-Item "release/selftest.pdf" | Format-List FullName, Length
+          $exe = Resolve-Path "release/win-unpacked/PDFCut.exe"
+          $shot = Join-Path $PWD "release/selftest.png"
+          $stdout = Join-Path $PWD "release/selftest.stdout.txt"
+          $stderr = Join-Path $PWD "release/selftest.stderr.txt"
+          $env:PDFCUT_SELFTEST = $shot
+          $env:PDFCUT_SELFTEST_PDF = "1"
+          $env:PDFCUT_SELFTEST_TOOLS = "1"
+          $pdf = Join-Path $PWD "release/selftest.pdf"
+          $appArgs = @("--disable-gpu", "`"$pdf`"")
+          Write-Host "Starting $exe $($appArgs -join ' ')"
+          $p = Start-Process -FilePath $exe -ArgumentList $appArgs -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          if (-not $p.WaitForExit(120000)) {
+            Stop-Process -Id $p.Id -Force
+            throw "PDFCut did not finish its self-test within 120 seconds."
+          }
+          Write-Host "Exit code: $($p.ExitCode)"
+          if (Test-Path $stdout) { Write-Host "STDOUT:"; Get-Content $stdout }
+          if (Test-Path $stderr) { Write-Host "STDERR:"; Get-Content $stderr }
+          $jsonPath = "$shot.json"
+          if (Test-Path $jsonPath) { Write-Host "REPORT:"; Get-Content $jsonPath }
+          if ($p.ExitCode -ne 0) {
+            $tail = ""
+            if (Test-Path $stdout) { $tail = (Get-Content $stdout -Raw) }
+            if (Test-Path $stderr) { $tail += (Get-Content $stderr -Raw) }
+            Write-Host "::error title=PDFCut self-test failed::$($tail -replace "`r?`n", ' | ')"
+            throw "PDFCut self-test failed with exit code $($p.ExitCode)."
+          }
+          if (-not (Test-Path $jsonPath)) { throw "PDFCut self-test did not write its JSON report." }
+          $json = Get-Content $jsonPath -Raw | ConvertFrom-Json
+          $toolSummary = if ($json.tools) { "$($json.tools.distinct)/$($json.tools.clicked) headings=$($json.tools.headings -join ', ')" } else { "no tool report" }
+          $workerSummary = if ($null -ne $json.workerPing) { "worker=$($json.workerPing)" } else { "worker=missing" }
+          if (-not $json.ok) {
+            Write-Host "::error title=PDFCut self-test ok=false::painted=$($json.painted) $workerSummary tools=$toolSummary"
+            throw "PDFCut self-test report says ok=false."
+          }
+          if ($json.painted -lt 100) { throw "Viewer canvas did not paint the test PDF (painted=$($json.painted))." }
+          if (-not $json.tools -or $json.tools.distinct -lt 15) {
+            Write-Host "::error title=PDFCut tool smoke test failed::tools=$toolSummary $workerSummary"
+            throw "Only $($json.tools.distinct) of $($json.tools.clicked) tool screens rendered."
+          }
+          if ($null -eq $json.workerPing) {
+            Write-Host "::error title=PDFCut worker smoke test failed::$workerSummary"
+            throw "The shared background worker did not answer inside the packaged app."
+          }
+          Write-Host "::notice title=PDFCut smoke test::readyMs=$($json.readyMs) fcpMs=$($json.fcpMs) loadMs=$($json.loadMs) painted=$($json.painted) $workerSummary tools=$($json.tools.distinct)/$($json.tools.clicked)"
+
+      - name: Upload smoke-test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PDFCut-Smoke-Test
+          path: release/selftest*
+          if-no-files-found: warn
 
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4

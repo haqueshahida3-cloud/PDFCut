@@ -1,7 +1,7 @@
 // Application root: layout shell, route transitions (opacity + transform only), global keyboard shortcuts,
 // theme wiring and the status bar. Tools are lazy-loaded on first visit.
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import { Suspense, useEffect } from 'react';
+import { Component, Suspense, useEffect, type ErrorInfo, type ReactNode } from 'react';
 import { StatusBar } from './components/StatusBar';
 import {
   CommandPalette,
@@ -15,12 +15,45 @@ import {
   ViewSkeleton,
   Wallpaper,
 } from './components/Shell';
-import { ToastHost } from './components/ui';
+import { Button, ToastHost } from './components/ui';
 import { navigate, useApp } from './store/app';
 import { useSettings } from './store/settings';
 import { platform } from './lib/platform';
+import { log } from './lib/util';
 import { watchTheme } from './themes/themes';
 import { findTool } from './tools/registry';
+
+/** A failed lazy tool must not blank the whole application. */
+class ScreenBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo): void {
+    log('error', `Tool screen failed: ${error.message}${info.componentStack ? ` ${info.componentStack}` : ''}`);
+  }
+
+  render(): ReactNode {
+    if (this.state.failed) {
+      return (
+        <div role="alert" className="grid h-full place-items-center p-6">
+          <div className="glass max-w-md space-y-3 rounded-card p-6 text-center">
+            <h2 className="text-lg font-semibold">This tool could not load</h2>
+            <p className="text-sm text-muted">
+              Your files are safe. Reload PDFCut to try again; if it keeps happening, open Diagnostics and export the log.
+            </p>
+            <Button variant="primary" onClick={() => window.location.reload()}>
+              Reload PDFCut
+            </Button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function App() {
   const route = useApp((s) => s.route);
@@ -96,7 +129,9 @@ export default function App() {
                   exit={{ opacity: 0 }}
                   transition={{ duration: reduce ? 0 : 0.16 }}
                 >
-                  <Suspense fallback={<ViewSkeleton />}>{Screen && <Screen />}</Suspense>
+                  <ScreenBoundary key={def?.id ?? route}>
+                    <Suspense fallback={<ViewSkeleton />}>{Screen && <Screen />}</Suspense>
+                  </ScreenBoundary>
                 </motion.div>
               </AnimatePresence>
               <LowEndBanner />

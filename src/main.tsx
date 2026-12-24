@@ -6,8 +6,10 @@ import App from './App';
 import { initI18n } from './i18n';
 import { initDesktop } from './lib/desktop';
 import { initAndroid } from './lib/android';
+import { pingPdfWorker, warmPdfWorker } from './store/jobs';
 import { useSettings } from './store/settings';
 
+performance.mark('pdfcut:boot');
 const root = createRoot(document.getElementById('root')!);
 root.render(
   <StrictMode>
@@ -26,4 +28,17 @@ void initDesktop();
 // In the Android app this wires the back button, files opened from other apps and the system bars.
 void initAndroid();
 
-requestAnimationFrame(() => performance.mark('pdfcut:ready'));
+// Test hook for the packaged smoke test only; the normal app URL does not carry this parameter.
+if (new URLSearchParams(window.location.search).has('pdfcut-selftest')) {
+  (window as unknown as { __pdfcutSelftest?: { ping: typeof pingPdfWorker } }).__pdfcutSelftest = { ping: pingPdfWorker };
+}
+
+requestAnimationFrame(() => {
+  performance.mark('pdfcut:ready');
+  performance.measure('pdfcut:startup', 'pdfcut:boot', 'pdfcut:ready');
+  // Warm the background worker after the first frame. It is separate from the startup JS bundle, so
+  // the window is interactive first and the first conversion/edit still has no worker cold start.
+  const idle = (globalThis as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+  if (idle) idle(() => warmPdfWorker(), { timeout: 2500 });
+  else setTimeout(() => warmPdfWorker(), 1500);
+});

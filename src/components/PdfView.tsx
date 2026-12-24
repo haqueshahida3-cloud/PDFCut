@@ -6,6 +6,7 @@ import { isRenderCancelled, renderPageTo, type PdfDoc, type RenderTask } from '.
 import { log } from '../lib/util';
 import type { AnnotationInfo } from '../lib/pdf/annotate';
 import { thumbCache } from '../lib/caches';
+import { useSettings } from '../store/settings';
 import { cn } from '../utils/cn';
 import { Skeleton } from './ui';
 
@@ -142,18 +143,26 @@ export function PdfCanvas({
   showAnnotations?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const perf = useSettings((s) => s.performanceMode);
   useEffect(() => {
     let alive = true;
     let task: RenderTask | null = null;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Phones and 4 GB machines get a lower pixel budget. The page stays readable, but a high-DPI
+    // A0 page cannot allocate tens of millions of pixels and freeze the renderer.
+    const dpr = Math.min(window.devicePixelRatio || 1, perf ? 1.25 : 2);
+    const maxPixels = perf ? 3_000_000 : 8_000_000;
     const run = async (): Promise<void> => {
       const page = await doc.getPage(pageNo);
       const canvas = ref.current;
       if (!alive || !canvas) return;
       const vp1 = page.getViewport({ scale: 1 });
-      const full = (width * dpr) / vp1.width;
+      const wanted = (width * dpr) / vp1.width;
+      const full = Math.min(wanted, Math.sqrt(maxPixels / (vp1.width * vp1.height)));
       task = renderPageTo(page, canvas, full * 0.3, showAnnotations);
       await task.promise;
+      if (!alive) return;
+      // Yield once so the low-resolution preview is painted before the sharp pass takes the thread.
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       if (!alive) return;
       task = renderPageTo(page, canvas, full, showAnnotations);
       await task.promise;
@@ -166,7 +175,7 @@ export function PdfCanvas({
       alive = false;
       task?.cancel();
     };
-  }, [doc, pageNo, width, showAnnotations]);
+  }, [doc, pageNo, width, showAnnotations, perf]);
   return (
     <div className="relative bg-white shadow-md" style={{ width, height }}>
       <canvas ref={ref} className="block h-full w-full" aria-label={`Page ${pageNo}`} role="img" />

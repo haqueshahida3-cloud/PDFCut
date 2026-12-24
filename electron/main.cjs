@@ -165,7 +165,7 @@ function createWindow() {
     mainWindow = null;
   });
   mainWindow.webContents.on('did-fail-load', (_e, code, desc) => log(`load failed: ${code} ${desc}`));
-  mainWindow.loadURL(`${APP_ORIGIN}/index.html`);
+  mainWindow.loadURL(`${APP_ORIGIN}/index.html${process.env.PDFCUT_SELFTEST ? '?pdfcut-selftest=1' : ''}`);
 }
 
 function createTray() {
@@ -280,19 +280,84 @@ function runSelfTest() {
   wc.on('render-process-gone', (_event, details) => process.stdout.write(`RENDERER GONE ${JSON.stringify(details)}\n`));
   wc.once('did-finish-load', () => {
     setTimeout(async () => {
+      const wantsTools = Boolean(process.env.PDFCUT_SELFTEST_TOOLS);
+      const wantsPdf = Boolean(process.env.PDFCUT_SELFTEST_PDF);
       const guard = setTimeout(() => {
         process.stdout.write(`SELFTEST TIMEOUT loading=${wc.isLoading()} url=${wc.getURL()} crashed=${wc.isCrashed()}\n`);
         app.exit(4);
-      }, 15000);
+      }, wantsTools ? 60000 : 15000);
       try {
-        const info = await mainWindow.webContents.executeJavaScript(
-          `({ bridge: !!(window.pdfcut && window.pdfcut.isElectron), title: document.title, text: document.body.innerText.slice(0, 120), painted: (() => { const c = document.querySelector('canvas[aria-label^="Page"]'); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 64) { if (d[i] < 250 || d[i + 1] < 250 || d[i + 2] < 250) n++; } return n; })(), desktop: document.documentElement.dataset.desktop || null })`,
-        );
+        const probe = () =>
+          mainWindow.webContents.executeJavaScript(
+            `(() => {
+              const nav = performance.getEntriesByType('navigation')[0];
+              const ready = performance.getEntriesByName('pdfcut:ready')[0];
+              const paint = performance.getEntriesByType('paint').find((p) => p.name === 'first-contentful-paint');
+              return {
+                bridge: !!(window.pdfcut && window.pdfcut.isElectron),
+                title: document.title,
+                text: document.body.innerText.slice(0, 120),
+                painted: (() => { const c = document.querySelector('canvas[aria-label^="Page"]'); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 64) { if (d[i] < 250 || d[i + 1] < 250 || d[i + 2] < 250) n++; } return n; })(),
+                desktop: document.documentElement.dataset.desktop || null,
+                loadMs: nav ? Math.round(nav.domContentLoadedEventEnd) : null,
+                readyMs: ready ? Math.round(ready.startTime) : null,
+                fcpMs: paint ? Math.round(paint.startTime) : null,
+              };
+            })()`,
+          );
+        let info = await probe();
+        // A cold Windows runner can take longer than the base wait to fetch and paint the first page.
+        if (wantsPdf && info.painted === 0) {
+          const deadline = Date.now() + 15000;
+          while (Date.now() < deadline && info.painted === 0) {
+            await new Promise((resolve) => setTimeout(resolve, 250));
+            info = await probe();
+          }
+        }
+        let workerPing = null;
+        if (process.env.PDFCUT_SELFTEST) {
+          workerPing = await mainWindow.webContents.executeJavaScript(
+            `window.__pdfcutSelftest ? window.__pdfcutSelftest.ping() : null`,
+          );
+        }
+        let toolCheck = null;
+        if (process.env.PDFCUT_SELFTEST_TOOLS) {
+          // Click every sidebar entry and verify that each lazy route renders a heading. This catches a
+          // missing chunk in the packaged app, which a dependency-only build check cannot see.
+          toolCheck = await mainWindow.webContents.executeJavaScript(`(async () => {
+            const navButtons = () => Array.from(document.querySelectorAll('aside[aria-label="Main navigation"] nav button'));
+            const heading = () => {
+              const h = document.querySelector('main h1');
+              return h && h.textContent ? h.textContent.trim() : '';
+            };
+            const labels = navButtons().map((b) => (b.textContent || '').trim()).filter(Boolean);
+            const headings = new Set();
+            const first = heading();
+            if (first) headings.add(first);
+            for (const label of labels) {
+              const before = heading();
+              const button = navButtons().find((b) => (b.textContent || '').trim() === label);
+              if (!button) continue;
+              button.click();
+              let after = '';
+              for (let i = 0; i < 40; i++) {
+                await new Promise((resolve) => setTimeout(resolve, 50));
+                after = heading();
+                if (after && after !== before) break;
+              }
+              if (after) headings.add(after);
+            }
+            return { clicked: labels.length, distinct: headings.size, headings: Array.from(headings) };
+          })()`);
+        }
         const image = await mainWindow.webContents.capturePage();
         fs.writeFileSync(selfTestOutput, image.toPNG());
-        const wantsPdf = Boolean(process.env.PDFCUT_SELFTEST_PDF);
-        const ok = info.bridge && info.desktop === 'true' && info.text.length > 0 && (!wantsPdf || info.painted > 0);
-        process.stdout.write(`SELFTEST ${ok ? 'OK' : 'FAILED'} ${JSON.stringify({ ...info, startupMs: Date.now() - startedAt })}\n`);
+        const toolsOk = !toolCheck || (toolCheck.clicked >= 15 && toolCheck.distinct >= Math.min(15, toolCheck.clicked - 2));
+        const workerOk = !process.env.PDFCUT_SELFTEST || (typeof workerPing === 'number' && workerPing > 0);
+        const ok = info.bridge && info.desktop === 'true' && info.text.length > 0 && (!wantsPdf || info.painted > 0) && toolsOk && workerOk;
+        const report = { ok, ...info, workerPing, tools: toolCheck, processStartupMs: Date.now() - startedAt, checkedAt: new Date().toISOString() };
+        fs.writeFileSync(`${selfTestOutput}.json`, `${JSON.stringify(report, null, 2)}\n`);
+        process.stdout.write(`SELFTEST ${ok ? 'OK' : 'FAILED'} ${JSON.stringify(report)}\n`);
         app.exit(ok ? 0 : 2);
       } catch (err) {
         process.stdout.write(`SELFTEST FAILED ${err.message}\n`);

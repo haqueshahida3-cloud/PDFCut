@@ -4,9 +4,10 @@ PDFCut 2.1 is the next Microsoft Store submission. **2.0 was built and verified 
 being submitted**; 2.1 supersedes it and keeps the same Product ID and package identity.
 
 > **Release status (2026-12-07): candidate, not uploaded.** The 2.1 code is implemented, the local and CI
-> quality gates pass, and the Windows workflow built and verified the `2.1.0.0` APPX. Nothing is uploaded to
-> Partner Center and nothing is submitted to certification. **W1 (Windows 10 1809, build 17763) remains a
-> hard gate** and has not been tested yet.
+> quality gates pass, and the Windows workflow built and verified the `2.1.0.0` APPX. The packaged-app smoke
+> test now opens a generated PDF, confirms the page canvas painted, round-trips the shared background worker, and visits all 19 tool screens. Nothing
+> is uploaded to Partner Center and nothing is submitted to certification. **W1 (Windows 10 1809, build
+> 17763) remains a hard gate** and has not been tested yet.
 
 ## 1. What is new in 2.1
 
@@ -72,24 +73,53 @@ being submitted**; 2.1 supersedes it and keeps the same Product ID and package i
 |------|--------|
 | `npm run typecheck` | PASS (strict TypeScript) |
 | `npm run lint` | PASS, 0 errors (16 pre-existing React hook warnings) |
-| `npm test` | PASS, 353 tests / 16 files |
-| `npm run build` | PASS, `dist/index.html` 2,779.06 kB raw / 946.55 kB gzip |
+| `npm test` | PASS, 358 tests / 17 files |
+| `npm run build` | PASS — startup `index.html` + `assets/index-*.js` = **587 kB raw / 183 kB gzip**; all renderer assets 2,716 kB / 940 kB gzip |
 | `npm run build:electron` | PASS, `dist-electron/cli.cjs` 1,005.3 kB |
-| `npm run check:budget` | PASS, renderer 2,714/3,400 kB raw, 922/1,150 kB gzip, CLI 1,005/1,600 kB |
-| CI run [49478608360](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/49478608360) | PASS — typecheck, lint, tests, build, Electron CLI, budget |
-| Windows run [49478612189](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/49478612189) | PASS — NSIS + APPX, `verify-appx` (`2.1.0.0`) |
+| `npm run check:budget` | PASS, startup 587/900 kB raw and 183/320 kB gzip; renderer 2,716/3,600 kB raw, 940/1,250 kB gzip; CLI 1,005/1,600 kB |
+| CI run [51394939818](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51394939818) | PASS — typecheck, lint, 358 tests, Node entry-point checks, build, Electron CLI, budget |
+| Windows run [51395209626](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51395209626) | PASS — NSIS + APPX, `verify-appx` (`2.1.0.0`), packaged smoke test (painted page, shared worker ping, 19/19 tools) |
 | `npm audit --omit=dev` | 1 high — `pdfjs-dist` 5.6.205, mitigated but **not fixed** (same acceptance as 2.0) |
+
+### Startup and responsiveness
+
+The 2.1 build no longer ships as one inlined HTML file. Vite emits a small startup bundle plus lazy-tool
+chunks, PDF.js loads its own worker file, and the operations worker is created once and reused (with idle
+retirement) instead of once per job.
+
+| Measurement | Before (2.1 initial candidate) | After (this build) |
+|-------------|-------------------------------|--------------------|
+| Startup bytes | 2,779 kB raw / 946.5 kB gzip | **587 kB raw / 183 kB gzip** (≈79 % less) |
+| First page render | uncapped device-pixel-ratio canvas | dpr capped at 1.25/2 with 3M/8M pixel budgets |
+| Operations worker | new worker per job | shared worker, warm-up on idle, reused across jobs |
+
+Windows run [51395209626](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51395209626) measured
+the packaged app on a real Windows runner with a generated one-page PDF:
+
+- `readyMs=339`, `fcpMs=392`, `loadMs=338` — the Diagnostics “startup under 2,000 ms” target is met with a
+  wide margin.
+- `painted=264` — the viewer canvas actually contains rendered page pixels, not just a mounted shell.
+- `worker=2` — the shared background worker answered a real ping after the viewer's annotation read.
+- `tools=19/19` — every lazy tool route was visited and rendered its heading, so no code-split chunk is
+  missing from the package.
+- The shared operations worker answered a real ping, proving the separately emitted worker file loads and
+  responds in the packaged app.
+
+The smoke test runs after the NSIS build (`.github/workflows/build-windows.yml`) and uploads
+`PDFCut-Smoke-Test` evidence. These numbers come from the GitHub Windows runner, not from the Windows 10
+1809 (W1) gate device; W1 remains pending.
 
 ## 4. Windows package and runtime gates
 
 The Windows workflow (`.github/workflows/build-windows.yml`) built **NSIS + APPX** for `2.1.0`, ran
-`verify-appx`, and uploaded the `PDFCut-Microsoft-Store` (175,548,874-byte archive) and
-`PDFCut-Windows-Installer` (130,630,305-byte archive) artifacts.
+`verify-appx`, ran the packaged smoke test, and uploaded the `PDFCut-Microsoft-Store`
+(175,553,334-byte archive) and `PDFCut-Windows-Installer` (130,708,671-byte archive) artifacts.
 
-- Windows run: [49478612189](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/49478612189) — **PASS**
+- Windows run: [51395209626](https://github.com/haqueshahida3-cloud/PDFCut/actions/runs/51395209626) — **PASS**
 - Manifest: `NAHER.PDFCut`, x64, `CN=8E119CC8-6BE6-4B1F-BFE0-F2432A28428D`, `2.1.0.0`,
   `Windows.Desktop` 17763–26100, `runFullTrust` only, **50** tile assets
 - APPX size: **167.6 MB** (below the Store 25 GB limit)
+- Smoke test: generated PDF opened, viewer painted (`painted=264`), shared worker answered (`worker=2`), 19/19 tool screens rendered
 - Expected file names: `PDFCut-2.1.0.appx` and `PDFCut-Setup-2.1.0.exe`
 
 **W1 — Windows 10 1809 is a hard gate before submission.** The 2.1 delta must be added to the existing

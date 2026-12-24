@@ -24,6 +24,13 @@ pending the Windows runtime checklist, including the Windows 10 1809 (W1) hard g
 
 ### Changed
 
+- **Faster startup:** the single-file build was replaced by a code-split startup bundle (587 kB raw /
+  (183 kB gzip, down from 2,779 kB / 946 kB) with lazy tool chunks.
+- **No per-job worker churn:** PDF operations now reuse one shared worker, warmed on idle and retired after
+  a period of inactivity, instead of starting a new worker for every job.
+- **Bounded canvas cost:** page rendering caps device pixel ratio and total pixels (1.25/2 dpr, 3M/8M
+  pixels) and yields a frame between preview and sharp passes.
+- A failed lazy tool now shows a recoverable “This tool could not load” panel instead of blanking the app.
 - Convert tab labels now name the requested formats directly: “Images → PDF (JPG/PNG)” and
   “HTML/TXT/Office → PDF”.
 - The image stamp tool is labelled **Insert image**; **Replace existing image** is a separate tool.

@@ -20,6 +20,7 @@ import { saveOutput } from '../lib/output';
 import { isAndroid } from '../lib/platform';
 import { toast } from '../store/app';
 import { enqueue } from '../store/jobs';
+import { moveItem, removeItem, sortByName as sortImagesByName } from '../lib/import/image-order';
 
 type Tab = 'pdf-images' | 'images-pdf' | 'pdf-text' | 'text-pdf' | 'pdf-office' | 'office-pdf';
 
@@ -131,23 +132,9 @@ function ImagesToPdf() {
   const [dpi, setDpi] = useState('150');
   const [jobId, setJobId] = useState<string | null>(null);
 
-  const move = (index: number, delta: number): void => {
-    setFiles((prev) => {
-      const target = index + delta;
-      if (target < 0 || target >= prev.length) return prev;
-      const next = [...prev];
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
-  };
-  const removeAt = (index: number): void => {
-    setFiles((prev) => prev.filter((_, i) => i !== index));
-  };
-  const sortByName = (): void => {
-    setFiles((prev) =>
-      [...prev].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })),
-    );
-  };
+  const move = (index: number, delta: number): void => setFiles((prev) => moveItem(prev, index, delta));
+  const removeAt = (index: number): void => setFiles((prev) => removeItem(prev, index));
+  const sortByName = (): void => setFiles((prev) => sortImagesByName(prev));
 
   const run = (): void => {
     if (files.length === 0) return;
