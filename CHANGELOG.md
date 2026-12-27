@@ -4,6 +4,12 @@ All notable changes to PDFCut are documented here. The project follows
 [Semantic Versioning](https://semver.org/). Microsoft Store packages use the four-part
 form `MAJOR.MINOR.PATCH.0`, so `package.json` `2.1.0` becomes AppX `2.1.0.0`.
 
+## [4.0.0]
+
+- Split now includes an interactive thumbnail strip with cut markers, single-page and half-document presets, reset, undo and redo, thumbnail zoom, page navigation, output filenames and page membership, and a reusable cut preset saved on the device.
+- Render at most six filmstrip thumbnails at once. Isolate thumbnail caches by open document, disable invalid range exports, and use whole-number group sizes consistently in preview and export.
+- Display v4.0 in the app shell with the existing PDFCut icon.
+
 ## [3.0.0]
 
 - New offline **Object editor** for top-level PDF page objects. Change existing text in its original font, add styled text, delete or transform objects, crop and replace images, recolor paths, draw polygons, and add or update URI links and background colors.
