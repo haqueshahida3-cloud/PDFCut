@@ -145,7 +145,7 @@ export function TitleBar() {
       )}
       <button type="button" onClick={() => navigate('home')} className="flex items-center gap-2 rounded-lg px-1 py-1" aria-label={t('nav.home')}>
         <Logo className="h-7 w-7" />
-        <span className="font-semibold tracking-tight">{t('app.name')}</span>
+        <span className="font-semibold tracking-tight">{t('app.name')} <small className="text-xs text-muted">v4.0</small></span>
       </button>
       {phone ? (
         <div className="ms-auto flex items-center gap-1">
@@ -224,7 +224,7 @@ export function Sidebar() {
         <div className="mb-2 flex items-center justify-between px-2 pb-2">
           <div className="flex items-center gap-2">
             <Logo className="h-7 w-7" />
-            <span className="font-semibold tracking-tight">{t('app.name')}</span>
+            <span className="font-semibold tracking-tight">{t('app.name')} <small className="text-xs text-muted">v4.0</small></span>
           </div>
           <button type="button" className="btn btn-ghost btn-sm h-9 w-9 p-0" aria-label={t('common.close')} onClick={close}>
             <X className="h-4 w-4" />
@@ -309,7 +309,7 @@ function NavItem({ tool, active, collapsed, label }: { tool: ToolDef; active: bo
       {active && (
         <motion.span
           layoutId="nav-active"
-          className="absolute inset-0 rounded-xl bg-accent"
+          className="absolute inset-0 rounded-xl bg-accent bg-linear-to-r from-accent to-violet-600"
           transition={{ type: 'spring', stiffness: 520, damping: 40 }}
         />
       )}
