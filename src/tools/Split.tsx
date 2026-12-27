@@ -1,17 +1,20 @@
 // Split: page ranges, every N pages, bookmarks, file size, blank pages, text pattern or visual selection.
 // Detection runs on the main thread with pdf.js; the byte-level split runs in the worker.
-import { Scissors } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { SplitWorkspace } from '../components/SplitWorkspace';
+import { FileText, Scissors } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Card, Dropzone, Field, Input, Segmented, Toggle } from '../components/ui';
 import { InlineJob, Page, ThumbGrid, loadPdfFile, outName, readFileBytes, zipFiles } from '../components/Page';
 import { PdfThumb } from '../components/PdfView';
 import { pageText, readOutline, renderPageTo, type OutlineItem, type PdfDoc, type PdfPage } from '../lib/pdfjs';
-import { errMessage, parseRangeParts, range } from '../lib/util';
+import { errMessage, formatBytes, parseRangeParts, range } from '../lib/util';
 import { saveOutput } from '../lib/output';
 import { isAndroid } from '../lib/platform';
 import { takePending, toast } from '../store/app';
 import { enqueue, type JobCtx } from '../store/jobs';
 import { cn } from '../utils/cn';
+
+let documentSequence = 0;
 
 type Mode = 'ranges' | 'every' | 'bookmarks' | 'size' | 'blank' | 'text' | 'selected';
 const MODES: Array<{ value: Mode; label: string }> = [
@@ -93,6 +96,7 @@ interface Loaded {
   bytes: Uint8Array;
   doc: PdfDoc;
   outline: OutlineItem[];
+  cacheKey: string;
 }
 
 function isAbort(e: unknown): boolean {
@@ -110,6 +114,7 @@ export default function Split() {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [jobId, setJobId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const generation = useRef(0);
   const n = file?.doc.numPages ?? 0;
 
   useEffect(
@@ -122,15 +127,18 @@ export default function Split() {
   const load = async (files: File[]): Promise<void> => {
     const f = files[0];
     if (!f) return;
+    const request = ++generation.current;
     try {
       const { bytes, doc } = await loadPdfFile(f);
-      const outline = await readOutline(doc);
+      let outline: OutlineItem[];
+      try { outline = await readOutline(doc); } catch { outline = []; }
+      if (request !== generation.current) { await doc.destroy(); return; }
       setSelected(new Set());
-      setRangeSpec(`1-${Math.min(3, doc.numPages)}`);
-      setFile({ name: f.name, size: f.size, bytes, doc, outline });
+      setRangeSpec(doc.numPages === 1 ? "1" : `1-${doc.numPages}`);
+      setFile({ name: f.name, size: f.size, bytes, doc, outline, cacheKey: `split-${++documentSequence}` });
       setError(null);
     } catch (e) {
-      setError(errMessage(e));
+      if (request === generation.current) setError(errMessage(e));
     }
   };
 
@@ -143,12 +151,12 @@ export default function Split() {
   }, []);
 
   const rangeCheck = useMemo(() => {
-    if (!file || mode !== 'ranges') return { ok: true, count: 0, msg: '' };
+    if (!file || mode !== 'ranges') return { ok: true, count: 0, msg: '', parts: [] };
     try {
       const parts = parseRangeParts(rangeSpec, n);
-      return { ok: true, count: perPart ? parts.length : 1, msg: '' };
+      return { ok: true, count: perPart ? parts.length : 1, msg: '', parts };
     } catch (e) {
-      return { ok: false, count: 0, msg: errMessage(e) };
+      return { ok: false, count: 0, msg: errMessage(e), parts: [] };
     }
   }, [file, mode, rangeSpec, n, perPart]);
 
@@ -231,14 +239,15 @@ export default function Split() {
         </>
       ) : (
         <>
-          <Card className="flex flex-wrap items-center gap-4">
+          <Card className="split-file-bar flex flex-wrap items-center gap-4">
+            <FileText aria-hidden="true" size={28} className="text-accent"/>
             <div className="min-w-0 flex-1">
               <div className="truncate font-semibold">{file.name}</div>
-              <div className="text-sm text-muted">{n} pages</div>
+              <div className="flex gap-3 text-sm text-muted"><span>{n} pages</span><span>{formatBytes(file.size)}</span></div>
             </div>
           </Card>
 
-          <Card className="space-y-5">
+          <Card className="split-rules space-y-5">
             <Segmented id="split-mode" label="Split mode" value={mode} onChange={setMode} options={MODES.map((m) => ({ value: m.value, label: m.label }))} />
 
             {mode === 'ranges' && (
@@ -251,7 +260,7 @@ export default function Split() {
             )}
             {mode === 'every' && (
               <Field label="Pages per file">
-                <Input type="number" min={1} max={n} value={everyN} onChange={(e) => setEveryN(Math.max(1, Number(e.target.value) || 1))} className="w-32" />
+                <Input type="number" min={1} max={n} value={everyN} onChange={(e) => setEveryN(Math.max(1, Math.floor(Number(e.target.value) || 1)))} className="w-32" />
               </Field>
             )}
             {mode === 'bookmarks' && (
@@ -279,12 +288,13 @@ export default function Split() {
                 {previewCount !== null ? `Will create ${previewCount} file${previewCount === 1 ? '' : 's'}` : ' '}
                 {mode === 'ranges' && !rangeCheck.ok && <span className="ms-2 text-red-500">{rangeCheck.msg}</span>}
               </span>
-              <Button variant="primary" onClick={run} disabled={previewCount === 0}>
+              <Button variant="primary" onClick={run} disabled={previewCount === 0 || !rangeCheck.ok}>
                 Split PDF
               </Button>
             </div>
           </Card>
 
+          {mode === 'ranges' && <SplitWorkspace key={file.cacheKey} doc={file.doc} name={file.name} cacheKey={file.cacheKey} spec={rangeSpec} groups={rangeCheck.parts} separate={perPart} apply={(spec, separate) => { setRangeSpec(spec); setPerPart(separate); }} />}
           {mode === 'selected' && (
             <div className="h-[460px] rounded-card">
               <ThumbGrid
@@ -310,7 +320,7 @@ export default function Split() {
                       }
                       className={cn('relative rounded-xl p-1 transition-shadow', on ? 'ring-2 ring-accent bg-accent-soft' : 'hover:bg-line/40')}
                     >
-                      <PdfThumb doc={file.doc} docKey={`${file.name}-${file.size}`} pageNo={i + 1} width={108} height={150} />
+                      <PdfThumb doc={file.doc} docKey={file.cacheKey} pageNo={i + 1} width={108} height={150} />
                       <span className="mt-1 block text-center text-xs tabular-nums text-muted">{i + 1}</span>
                       {on && <span className="absolute end-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-accent text-xs font-bold text-accent-fg">✓</span>}
                     </button>

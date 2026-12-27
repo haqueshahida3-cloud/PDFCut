@@ -53,7 +53,7 @@ test('split a PDF by page range and download the result', async ({ page }) => {
     mimeType: 'application/pdf',
     buffer: await samplePdf(4),
   });
-  await expect(page.getByText('4 pages')).toBeVisible();
+  await expect(page.getByText('4 pages', {exact:true})).toBeVisible();
   await page.getByLabel('Pages', { exact: true }).fill('1-2');
   await expect(page.getByText('Will create 1 file')).toBeVisible();
   const download = page.waitForEvent('download');
@@ -116,4 +116,35 @@ test('switching to Arabic flips the layout to right-to-left', async ({ page }) =
   await page.getByRole('button', { name: /العربية/ }).first().click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+});
+
+test('visual cuts preview and export the same page order', async ({page})=>{
+  const {default: JSZip} = await import('jszip');
+  const {readFile} = await import('node:fs/promises');
+  const source=await PDFDocument.create();
+  for(let i=1;i<=8;i++)source.addPage([400+i,550]);
+  await page.goto('/');
+  await page.locator('aside').getByRole('button',{name:'Split',exact:true}).click();
+  await page.locator('input[type=file]').first().setInputFiles({name:'Book.pdf',mimeType:'application/pdf',buffer:Buffer.from(await source.save())});
+  const workspace=page.getByRole('region',{name:'Visual split workspace'});
+  await workspace.getByRole('button',{name:'Cut after page 3',exact:true}).click();
+  await expect(page.getByLabel('Pages',{exact:true})).toHaveValue('1-3, 4-8');
+  await workspace.getByText('Save preset').click();
+  await workspace.getByText('Cut every page').click();
+  await workspace.getByRole('button',{name:'Undo cut plan'}).click();
+  await workspace.getByRole('button',{name:'Redo cut plan'}).click();
+  await workspace.getByText('Load preset').click();
+  await workspace.getByLabel('Zoom').selectOption('180');
+  await workspace.getByLabel('Jump to page').fill('7');
+  await expect(workspace.getByText('Page 8',{exact:true})).toBeVisible();
+  const download=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Split PDF',exact:true}).click();
+  const zip=await JSZip.loadAsync(await readFile((await (await download).path())!));
+  const widths:number[][]=[];
+  for(const filename of ['Book-part-001.pdf','Book-part-002.pdf']){
+    await expect(workspace.getByText(filename)).toBeVisible();
+    const part=await PDFDocument.load(await zip.file(filename)!.async('uint8array'));
+    widths.push(part.getPages().map(p=>p.getWidth()));
+  }
+  expect(widths).toEqual([[401,402,403],[404,405,406,407,408]]);
 });
