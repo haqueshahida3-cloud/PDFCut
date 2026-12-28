@@ -20,7 +20,10 @@ export async function initI18n(preferred: string): Promise<void> {
   await changeLanguage(code);
 }
 
+let latestLanguageRequest = 0;
+
 export async function changeLanguage(code: string): Promise<void> {
+  const request = ++latestLanguageRequest;
   const target = LANGUAGES.some((l) => l.code === code) ? code : 'en';
   if (target !== 'en' && !i18next.hasResourceBundle(target, 'translation')) {
     try {
@@ -30,7 +33,9 @@ export async function changeLanguage(code: string): Promise<void> {
       // Offline or file:// — missing keys simply fall back to English.
     }
   }
+  if (request !== latestLanguageRequest) return;
   await i18next.changeLanguage(target);
+  if (request !== latestLanguageRequest) return;
   document.documentElement.lang = target;
   document.documentElement.dir = RTL_CODES.has(target) ? 'rtl' : 'ltr';
   setLocale(target);

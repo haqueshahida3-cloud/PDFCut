@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Scissors, Undo2, Redo2, Bookmark, RotateCcw } from 'lucide-react';
 import { PdfThumb } from './PdfView';
 import type { PdfDoc } from '../lib/pdfjs';
 import { saveOutput } from '../lib/output';
-import { range } from '../lib/util';
+import { parseRangeParts, range } from '../lib/util';
 import './split-workspace.css';
 
 const presetKey = 'pdfcut.visual-split.v1';
@@ -29,6 +29,7 @@ interface Props {
 
 export function SplitWorkspace({ doc, name, cacheKey, spec, groups, separate, apply }: Props) {
   const total = doc.numPages;
+  const planInput = useRef<HTMLInputElement>(null);
   const [first, setFirst] = useState(1);
   const [cutPage, setCutPage] = useState(1);
   const [interval, setInterval] = useState(2);
@@ -71,7 +72,7 @@ export function SplitWorkspace({ doc, name, cacheKey, spec, groups, separate, ap
     if (!entry) return;
     if(back){setPast(source.slice(0,-1));setFuture(list=>[...list,[spec,separate]]);}
     else {setFuture(source.slice(0,-1));setPast(list=>[...list,[spec,separate]]);}
-    apply(...entry);setNotice('');
+    apply(...entry);setPreviewPage(0);setNotice('');
   }
   function preset(save: boolean) {
     try {
@@ -108,6 +109,34 @@ export function SplitWorkspace({ doc, name, cacheKey, spec, groups, separate, ap
     }
   }
 
+  function selectParity(parity: number) {
+    change(range(1, total + 1).filter(page => page % 2 === parity).join(', '), false);
+  }
+
+  async function exportPlan() {
+    try {
+      const bytes = new TextEncoder().encode(JSON.stringify({ version: 1, spec, separate, total }, null, 2));
+      await saveOutput(bytes, stem + '-split-plan.json', 'application/json');
+    } catch {
+      setNotice('Could not save the split plan.');
+    }
+  }
+
+  async function importPlan(file: File) {
+    try {
+      if (file.size > 65536) throw new Error('Split plan exceeds 64 KB.');
+      const imported = JSON.parse(await file.text());
+      if (imported?.version !== 1 || imported.total !== total || typeof imported.spec !== 'string' || typeof imported.separate !== 'boolean') {
+        throw new Error('Choose a valid split plan for a PDF with the same page count.');
+      }
+      parseRangeParts(imported.spec, total);
+      change(imported.spec, imported.separate);
+      setNotice('Split plan imported.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Could not import the split plan.');
+    }
+  }
+
   return <section aria-label="Visual split workspace" className="split-workspace">
     <header><div><h2>Visual split workspace</h2><p>Click the scissors between pages to add or remove a cut.</p></div>
       <div className="split-tools"><button title="Undo cut plan" aria-label="Undo cut plan" disabled={!past.length} onClick={()=>travel(true)}><Undo2 size={16}/></button>
@@ -129,6 +158,26 @@ export function SplitWorkspace({ doc, name, cacheKey, spec, groups, separate, ap
         catch { setNotice('Could not copy the page ranges.'); }
       }}>Copy ranges</button>
       <button disabled={!output.length} onClick={() => void exportManifest()}>Export CSV manifest</button>
+    </div>
+    <div className="split-tools split-controls">
+      <button onClick={() => selectParity(1)}>Keep odd pages</button>
+      <button disabled={total < 2} onClick={() => selectParity(0)}>Keep even pages</button>
+      <button disabled={output.length < 2} onClick={() => change(spec.split(',').reverse().map(part => part.trim()).join(', '))}>Reverse output order</button>
+      <button disabled={!output.length} onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(output.map((_, index) => filename(index)).join('\n'));
+          setNotice('Output filenames copied.');
+        } catch {
+          setNotice('Could not copy the output filenames.');
+        }
+      }}>Copy output names</button>
+      <button disabled={!groups.length} onClick={() => void exportPlan()}>Export split plan</button>
+      <button onClick={() => planInput.current?.click()}>Import split plan</button>
+      <input ref={planInput} hidden type="file" accept=".json,application/json" aria-label="Import split plan file" onChange={event => {
+        const file = event.currentTarget.files?.[0];
+        event.currentTarget.value = '';
+        if (file) void importPlan(file);
+      }} />
     </div>
     {!plan && <p className="px-5 text-sm">Custom range order. Use Reset cuts to start a full-document cut plan.</p>}
     <div className="split-film">{visible.map(page=><div key={page} className="split-frame">

@@ -1,3 +1,4 @@
+import { LOCAL_FONTS } from '../themes/fonts';
 // Settings: appearance and schedule, 20 colour themes plus a custom theme (JSON import/export),
 // wallpapers, layout and typography, motion and performance, 210 languages, privacy, and backups.
 import { Settings as SettingsIcon } from 'lucide-react';
@@ -231,12 +232,15 @@ export default function Settings() {
           <Slider label="Corner radius" value={s.radius} min={4} max={28} onChange={(v) => setSettings({ radius: v })} format={(v) => `${v}px`} />
           <Slider label="Font size" value={s.fontSize} min={13} max={18} onChange={(v) => setSettings({ fontSize: v })} format={(v) => `${v}px`} />
           <Field label="Font">
-            <Segmented id="font" label="Font family" value={s.fontFamily} onChange={(v) => setSettings({ fontFamily: v })} options={[
-              { value: 'system', label: 'System' },
-              { value: 'serif', label: 'Serif' },
-              { value: 'mono', label: 'Mono' },
-              { value: 'rounded', label: 'Rounded' },
-            ]} />
+            <Select aria-label="Font family" value={s.fontFamily} onChange={e => setSettings({ fontFamily: e.target.value as typeof s.fontFamily })}>
+              <option value="system">System</option>
+              <option value="serif">Serif</option>
+              <option value="mono">Mono</option>
+              <option value="rounded">Rounded</option>
+              <optgroup label="System-installed fonts">
+                {LOCAL_FONTS.map(font => <option key={font} value={font}>{font}</option>)}
+              </optgroup>
+            </Select>
           </Field>
         </Section>
 
