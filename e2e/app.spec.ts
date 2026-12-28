@@ -185,3 +185,44 @@ test('visual split tools navigate cuts and export their plan', async ({ page, co
     'Filename,Pages\r\n"Book-part-001.pdf","1 2 3"\r\n"Book-part-002.pdf","4 5 6"\r\n"Book-part-003.pdf","7 8"\r\n"Book-part-004.pdf","9"',
   );
 });
+
+test('v6 split plans round-trip and parity changes actual PDF output', async ({ page, context }) => {
+  const { readFile } = await import('node:fs/promises');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const source = await PDFDocument.create();
+  for (let i = 1; i <= 5; i++) source.addPage([400 + i, 550]);
+  await page.goto('/');
+  await page.locator('aside').getByRole('button', { name: 'Split', exact: true }).click();
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'Book.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()),
+  });
+  const workspace = page.getByRole('region', { name: 'Visual split workspace' });
+  const button = (name: string) => workspace.getByRole('button', { name, exact: true });
+  const pages = page.getByLabel('Pages', { exact: true });
+  for (const [label, spec, widths] of [
+    ['Keep odd pages', '1, 3, 5', [401, 403, 405]],
+    ['Keep even pages', '2, 4', [402, 404]],
+  ] as const) {
+    await button(label).click();
+    await expect(pages).toHaveValue(spec);
+    const downloaded = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Split PDF', exact: true }).click();
+    const pdf = await PDFDocument.load(await readFile((await (await downloaded).path())!));
+    expect(pdf.getPages().map(p => p.getWidth())).toEqual(widths);
+  }
+  await button('Split in half').click();
+  await button('Reverse output order').click();
+  await expect(pages).toHaveValue('4-5, 1-3');
+  await button('Copy output names').click();
+  await expect(workspace.getByRole('status')).toHaveText('Output filenames copied.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Book-part-001.pdf\nBook-part-002.pdf');
+  const plan = page.waitForEvent('download');
+  await button('Export split plan').click();
+  const planPath = (await (await plan).path())!;
+  await button('Reset cuts').click();
+  await workspace.getByLabel('Import split plan file').setInputFiles({
+    name: 'plan.json', mimeType: 'application/json', buffer: await readFile(planPath),
+  });
+  await expect(pages).toHaveValue('4-5, 1-3');
+  await expect(workspace.getByRole('status')).toHaveText('Split plan imported.');
+});

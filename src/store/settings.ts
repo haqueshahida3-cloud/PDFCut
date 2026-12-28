@@ -1,3 +1,4 @@
+import type { LOCAL_FONTS } from '../themes/fonts';
 // User preferences, persisted to localStorage. Only plain data lives here, so backup/restore is trivial.
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -25,7 +26,7 @@ export interface Settings {
   density: 'compact' | 'comfortable';
   radius: number;
   fontSize: number;
-  fontFamily: 'system' | 'serif' | 'mono' | 'rounded';
+  fontFamily: 'system' | 'serif' | 'mono' | 'rounded' | typeof LOCAL_FONTS[number];
   animations: boolean;
   animSpeed: number;
   reduceMotion: boolean;

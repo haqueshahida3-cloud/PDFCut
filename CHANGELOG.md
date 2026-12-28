@@ -4,6 +4,14 @@ All notable changes to PDFCut are documented here. The project follows
 [Semantic Versioning](https://semver.org/). Microsoft Store packages use the four-part
 form `MAJOR.MINOR.PATCH.0`, so `package.json` `2.1.0` becomes AppX `2.1.0.0`.
 
+## [6.0.0]
+
+- Liquid Glass surfaces and motion-speed-aware transitions with reduced-motion, contrast and performance settings.
+- Localized core navigation and common controls in 15 additional languages. Untranslated text uses English.
+- Select from 21 additional system font families with a fallback when a font is unavailable.
+- Keep odd or even pages, reverse output order, copy output names, and export or import split plans.
+- Keep the newest language selection when locale downloads finish out of order, and reset output pagination when undoing or redoing split plans.
+
 ## [5.0.0]
 
 - Visual Split adds cut-by-page, repeat intervals, first/last thumbnail navigation, previous/next cut navigation, clipboard ranges, and CSV output manifests.

@@ -220,3 +220,28 @@ export const OVERLAYS: Record<string, Record<string, string>> = {
     'palette.placeholder': '输入命令或工具…', 'jobs.title': '后台任务',
   },
 };
+
+const coreKeys = [
+  'nav.home', 'nav.viewer', 'nav.split', 'nav.merge', 'nav.settings',
+  'common.open', 'common.save', 'common.cancel', 'home.recent', 'app.search',
+];
+const coreTranslations: Record<string, string[]> = {
+  it: ['Home', 'Visualizzatore', 'Dividi', 'Unisci', 'Impostazioni', 'Apri PDF', 'Salva', 'Annulla', 'File recenti', 'Cerca strumenti…'],
+  pt: ['Início', 'Visualizador', 'Dividir', 'Unir', 'Configurações', 'Abrir PDF', 'Salvar', 'Cancelar', 'Arquivos recentes', 'Pesquisar ferramentas…'],
+  nl: ['Start', 'Viewer', 'Splitsen', 'Samenvoegen', 'Instellingen', 'PDF openen', 'Opslaan', 'Annuleren', 'Recente bestanden', 'Zoek naar hulpmiddelen…'],
+  sv: ['Hem', 'Visare', 'Dela upp', 'Slå ihop', 'Inställningar', 'Öppna PDF', 'Spara', 'Avbryt', 'Senaste filer', 'Sök verktyg…'],
+  da: ['Hjem', 'Fremviser', 'Opdel', 'Flet', 'Indstillinger', 'Åbn PDF', 'Gem', 'Annuller', 'Seneste filer', 'Søg efter værktøjer…'],
+  fi: ['Etusivu', 'Katselu', 'Jaa osiin', 'Yhdistä', 'Asetukset', 'Avaa PDF', 'Tallenna', 'Peruuta', 'Viimeisimmät tiedostot', 'Hae työkaluja…'],
+  pl: ['Strona główna', 'Podgląd', 'Podziel', 'Scal', 'Ustawienia', 'Otwórz PDF', 'Zapisz', 'Anuluj', 'Ostatnie pliki', 'Szukaj narzędzi…'],
+  cs: ['Domů', 'Prohlížeč', 'Rozdělit', 'Sloučit', 'Nastavení', 'Otevřít PDF', 'Uložit', 'Zrušit', 'Nedávné soubory', 'Hledat nástroje…'],
+  ro: ['Acasă', 'Vizualizator', 'Împarte', 'Combină', 'Setări', 'Deschide PDF', 'Salvează', 'Anulează', 'Fișiere recente', 'Caută instrumente…'],
+  el: ['Αρχική', 'Προβολή', 'Διαχωρισμός', 'Συγχώνευση', 'Ρυθμίσεις', 'Άνοιγμα PDF', 'Αποθήκευση', 'Ακύρωση', 'Πρόσφατα αρχεία', 'Αναζήτηση εργαλείων…'],
+  tr: ['Ana sayfa', 'Görüntüleyici', 'Böl', 'Birleştir', 'Ayarlar', 'PDF aç', 'Kaydet', 'İptal', 'Son dosyalar', 'Araçları ara…'],
+  uk: ['Головна', 'Перегляд', 'Розділити', 'Об’єднати', 'Налаштування', 'Відкрити PDF', 'Зберегти', 'Скасувати', 'Недавні файли', 'Пошук інструментів…'],
+  ja: ['ホーム', 'ビューアー', '分割', '結合', '設定', 'PDFを開く', '保存', 'キャンセル', '最近のファイル', 'ツールを検索…'],
+  ko: ['홈', '뷰어', '분할', '병합', '설정', 'PDF 열기', '저장', '취소', '최근 파일', '도구 검색…'],
+  vi: ['Trang chủ', 'Trình xem', 'Tách', 'Gộp', 'Cài đặt', 'Mở PDF', 'Lưu', 'Hủy', 'Tệp gần đây', 'Tìm công cụ…'],
+};
+for (const [locale, values] of Object.entries(coreTranslations)) {
+  OVERLAYS[locale] = Object.fromEntries(coreKeys.map((key, index) => [key, values[index]]));
+}

@@ -1,3 +1,4 @@
+import { LOCAL_FONTS } from './fonts';
 // Themes: light / dark / AMOLED / system (with night schedule), 20 accent palettes,
 // a custom theme editor (JSON import/export), and built-in wallpapers.
 import { useSettings, type CustomTheme, type Settings } from '../store/settings';
@@ -70,7 +71,7 @@ const PALETTES: Record<Mode, { bg: string; surface: string; text: string; muted:
   amoled: { bg: '#000000', surface: '#0b0b0e', text: '#f2f3f5', muted: '#9ca3af', line: '#1c1f26', scheme: 'dark' },
 };
 
-const FONTS: Record<Settings['fontFamily'], string> = {
+const FONTS: Record<string, string> = {
   system:
     'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Arabic", "Noto Sans Bengali", "Noto Sans Devanagari", sans-serif',
   serif: 'Georgia, "Noto Serif", "Noto Naskh Arabic", serif',
@@ -121,7 +122,8 @@ export function applyTheme(s: Settings): void {
   set('--muted', colors.muted);
   set('--line', colors.line);
   set('--radius', `${s.radius}px`);
-  set('--font', FONTS[s.fontFamily]);
+  set('--font', LOCAL_FONTS.some(font => font === s.fontFamily) ? `"${s.fontFamily}", ${FONTS.system}` : FONTS[s.fontFamily] ?? FONTS.system);
+  set('--tool-duration', `${180 / Math.min(2, Math.max(0.5, s.animSpeed || 1))}ms`);
   root.style.fontSize = `${s.fontSize}px`;
   root.style.colorScheme = pal.scheme;
   root.lang = root.lang || 'en';
