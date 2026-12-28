@@ -106,7 +106,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion={reduce ? 'always' : 'user'}>
       <div
-        className="fixed inset-0 flex flex-col bg-bg text-fg"
+        className="fixed inset-0 flex flex-col bg-bg text-fg pdfcut-shell"
         style={{
           paddingTop: 'var(--inset-top)',
           paddingRight: 'var(--inset-right)',
