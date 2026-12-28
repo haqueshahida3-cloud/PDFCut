@@ -134,6 +134,7 @@ export default function Split() {
       try { outline = await readOutline(doc); } catch { outline = []; }
       if (request !== generation.current) { await doc.destroy(); return; }
       setSelected(new Set());
+      setPerPart(true);
       setRangeSpec(doc.numPages === 1 ? "1" : `1-${doc.numPages}`);
       setFile({ name: f.name, size: f.size, bytes, doc, outline, cacheKey: `split-${++documentSequence}` });
       setError(null);
@@ -163,7 +164,7 @@ export default function Split() {
   const previewCount = ((): number | null => {
     if (!file) return null;
     if (mode === 'ranges') return rangeCheck.ok ? rangeCheck.count : null;
-    if (mode === 'every') return Math.ceil(n / Math.max(1, everyN));
+    if (mode === 'every') return Math.ceil(n / Math.max(1, Math.floor(everyN)));
     if (mode === 'bookmarks') return segmentsFrom(n, file.outline.filter((o) => o.depth === 0).map((o) => o.page)).length;
     if (mode === 'selected') return selected.size > 0 ? 1 : 0;
     return null;
@@ -199,12 +200,12 @@ export default function Split() {
     setJobId(j.id);
     j.promise
       .then(async (parts) => {
-        if (parts.length === 1) void saveOutput(parts[0], outName(name, '-split'));
+        if (parts.length === 1) await saveOutput(parts[0], outName(name, '-split'));
         else {
           const zip = await zipFiles(
             parts.map((b, i) => ({ name: outName(name, `-part-${String(i + 1).padStart(3, '0')}`), data: b })),
           );
-          void saveOutput(zip, outName(name, '-parts', 'zip'), 'application/zip');
+          await saveOutput(zip, outName(name, '-parts', 'zip'), 'application/zip');
         }
         toast({ kind: 'success', title: `Created ${parts.length} file${parts.length === 1 ? '' : 's'}` });
       })
@@ -220,7 +221,7 @@ export default function Split() {
       icon={<Scissors className="h-5 w-5" />}
       actions={
         file && (
-          <Button variant="ghost" onClick={() => setFile(null)}>
+          <Button variant="ghost" onClick={() => { generation.current++; setFile(null); setError(null); }}>
             Choose another file
           </Button>
         )

@@ -1,6 +1,6 @@
 // Application root: layout shell, route transitions (opacity + transform only), global keyboard shortcuts,
 // theme wiring and the status bar. Tools are lazy-loaded on first visit.
-import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { MotionConfig } from 'framer-motion';
 import { Component, Suspense, useEffect, type ErrorInfo, type ReactNode } from 'react';
 import { StatusBar } from './components/StatusBar';
 import {
@@ -120,20 +120,14 @@ export default function App() {
           <Sidebar />
           <div className="flex min-w-0 flex-1 flex-col">
             <main id="main" className="relative min-w-0 flex-1 overflow-hidden">
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={def?.id ?? route}
-                  className="h-full"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: reduce ? 0 : 0.16 }}
-                >
-                  <ScreenBoundary key={def?.id ?? route}>
-                    <Suspense fallback={<ViewSkeleton />}>{Screen && <Screen />}</Suspense>
-                  </ScreenBoundary>
-                </motion.div>
-              </AnimatePresence>
+              <div
+                key={def?.id ?? route}
+                className={reduce || route === 'home' ? 'h-full' : 'h-full tool-enter'}
+              >
+                <ScreenBoundary>
+                  <Suspense fallback={<ViewSkeleton />}>{Screen && <Screen />}</Suspense>
+                </ScreenBoundary>
+              </div>
               <LowEndBanner />
             </main>
             <StatusBar />

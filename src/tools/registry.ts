@@ -1,4 +1,5 @@
 // Tool registry: every screen in the app is a tool. Plugins can add more with registerTool().
+import HomeScreen from './Home';
 import { lazy, type ComponentType } from 'react';
 import {
   Activity,
@@ -35,7 +36,7 @@ export interface ToolDef {
 }
 
 export const TOOLS: ToolDef[] = [
-  { id: 'home', group: 'start', icon: Home, keywords: ['start', 'dashboard'], component: lazy(() => import('./Home')) },
+  { id: 'home', group: 'start', icon: Home, keywords: ['start', 'dashboard'], component: HomeScreen },
   { id: 'viewer', group: 'start', icon: BookOpen, keywords: ['read', 'view', 'reader', 'tabs', 'search', 'presentation'], component: lazy(() => import('./Viewer')) },
   { id: 'split', group: 'organize', icon: Scissors, keywords: ['cut', 'split', 'range', 'extract pages', 'bookmarks'], component: lazy(() => import('./Split')) },
   { id: 'merge', group: 'organize', icon: Combine, keywords: ['join', 'combine', 'merge'], component: lazy(() => import('./Merge')) },

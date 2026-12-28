@@ -4,6 +4,12 @@ All notable changes to PDFCut are documented here. The project follows
 [Semantic Versioning](https://semver.org/). Microsoft Store packages use the four-part
 form `MAJOR.MINOR.PATCH.0`, so `package.json` `2.1.0` becomes AppX `2.1.0.0`.
 
+## [5.0.0]
+
+- Visual Split adds cut-by-page, repeat intervals, first/last thumbnail navigation, previous/next cut navigation, clipboard ranges, and CSV output manifests.
+- Load Home with the application shell and show tools immediately on navigation with a short entrance animation that respects reduced motion.
+- Start each PDF with its own output mode, discard pending file loads when choosing another file, and report output errors from the split job.
+
 ## [4.0.0]
 
 - Split now includes an interactive thumbnail strip with cut markers, single-page and half-document presets, reset, undo and redo, thumbnail zoom, page navigation, output filenames and page membership, and a reusable cut preset saved on the device.

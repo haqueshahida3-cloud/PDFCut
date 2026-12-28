@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Scissors, Undo2, Redo2, Bookmark, RotateCcw } from 'lucide-react';
 import { PdfThumb } from './PdfView';
 import type { PdfDoc } from '../lib/pdfjs';
+import { saveOutput } from '../lib/output';
 import { range } from '../lib/util';
 import './split-workspace.css';
 
@@ -29,6 +30,8 @@ interface Props {
 export function SplitWorkspace({ doc, name, cacheKey, spec, groups, separate, apply }: Props) {
   const total = doc.numPages;
   const [first, setFirst] = useState(1);
+  const [cutPage, setCutPage] = useState(1);
+  const [interval, setInterval] = useState(2);
   const [width, setWidth] = useState(144);
   const [past, setPast] = useState<Array<[string, boolean]>>([]);
   const [future, setFuture] = useState<Array<[string, boolean]>>([]);
@@ -54,6 +57,14 @@ export function SplitWorkspace({ doc, name, cacheKey, spec, groups, separate, ap
     setPast(list => [...list.slice(-29), [spec,separate]]);
     setFuture([]); setPreviewPage(0); setNotice(''); apply(next,perPart);
   }
+  function toggleCut(page: number) {
+    if (!plan || !Number.isInteger(page) || page < 1 || page >= total) return;
+    const next = new Set(separate ? cuts : []);
+    if (next.has(page)) next.delete(page);
+    else next.add(page);
+    change(toSpec([...next].sort((a, b) => a - b), total));
+  }
+
   function travel(back: boolean) {
     const source = back ? past : future;
     const entry = source[source.length-1];
@@ -78,6 +89,25 @@ export function SplitWorkspace({ doc, name, cacheKey, spec, groups, separate, ap
     } catch(e){setNotice(e instanceof Error ? e.message : 'Preset unavailable.');}
   }
   const stem=name.replace(/\.pdf$/i,'');
+  const previousCut = separate ? plan?.filter(page => page < first).at(-1) : undefined;
+  const nextCut = separate ? plan?.find(page => page > first) : undefined;
+  const filename = (index: number) => output.length === 1
+    ? stem + '-split.pdf'
+    : stem + '-part-' + String(index + 1).padStart(3, '0') + '.pdf';
+
+  async function exportManifest() {
+    const rows = output.map((pages, index) => {
+      const name = filename(index);
+      const safeName = /^[\s=+@-]/.test(name) ? "'" + name : name;
+      return '"' + safeName.replace(/"/g, '""') + '","' + pages.map(p => p + 1).join(' ') + '"';
+    });
+    try {
+      await saveOutput(new TextEncoder().encode(['Filename,Pages', ...rows].join('\r\n')), stem + '-split-manifest.csv', 'text/csv');
+    } catch {
+      setNotice('Could not save the output manifest.');
+    }
+  }
+
   return <section aria-label="Visual split workspace" className="split-workspace">
     <header><div><h2>Visual split workspace</h2><p>Click the scissors between pages to add or remove a cut.</p></div>
       <div className="split-tools"><button title="Undo cut plan" aria-label="Undo cut plan" disabled={!past.length} onClick={()=>travel(true)}><Undo2 size={16}/></button>
@@ -89,17 +119,29 @@ export function SplitWorkspace({ doc, name, cacheKey, spec, groups, separate, ap
       <button onClick={()=>change(toSpec([],total))}><RotateCcw size={14}/> Reset cuts</button>
       <label>Zoom <select value={width} onChange={e=>setWidth(Number(e.target.value))}><option value={108}>75%</option><option value={144}>100%</option><option value={180}>125%</option></select></label>
     </div>
+    <div className="split-tools split-controls">
+      <label>Cut page <input type="number" min={1} max={total - 1} value={cutPage} onChange={e => setCutPage(e.target.valueAsNumber || 0)} /></label>
+      <button disabled={!plan || !Number.isInteger(cutPage) || cutPage < 1 || cutPage >= total} onClick={() => { toggleCut(cutPage); setFirst(cutPage); }}>Toggle cut by page</button>
+      <label>Cut interval <input type="number" min={1} max={total} value={interval} onChange={e => setInterval(e.target.valueAsNumber || 0)} /></label>
+      <button disabled={!Number.isInteger(interval) || interval < 1 || interval >= total} onClick={() => change(toSpec(range(1, Math.ceil(total / interval)).map(i => i * interval), total))}>Apply interval</button>
+      <button disabled={!groups.length} onClick={async () => {
+        try { await navigator.clipboard.writeText(spec); setNotice('Page ranges copied.'); }
+        catch { setNotice('Could not copy the page ranges.'); }
+      }}>Copy ranges</button>
+      <button disabled={!output.length} onClick={() => void exportManifest()}>Export CSV manifest</button>
+    </div>
     {!plan && <p className="px-5 text-sm">Custom range order. Use Reset cuts to start a full-document cut plan.</p>}
     <div className="split-film">{visible.map(page=><div key={page} className="split-frame">
       <figure><PdfThumb doc={doc} docKey={cacheKey} pageNo={page} width={width} height={Math.round(width*1.32)}/><figcaption>Page {page}</figcaption></figure>
-      {page<total && <button className={'split-cut '+(cuts.has(page)&&separate?'active':'')} aria-label={'Cut after page '+page} aria-pressed={cuts.has(page)&&separate} disabled={!plan} onClick={()=>{
-        const next=new Set(separate?cuts:[]);if(next.has(page))next.delete(page);else next.add(page);
-        change(toSpec([...next].sort((a,b)=>a-b),total));
-      }}><Scissors size={17}/></button>}</div>)}</div>
+      {page<total && <button className={'split-cut '+(cuts.has(page)&&separate?'active':'')} aria-label={'Cut after page '+page} aria-pressed={cuts.has(page)&&separate} disabled={!plan} onClick={() => toggleCut(page)}><Scissors size={17}/></button>}</div>)}</div>
     {total>perView&&<div className="split-tools split-controls"><button disabled={first===1} onClick={()=>setFirst(Math.max(1,first-perView))}>Previous pages</button>
+      <button disabled={first === 1} onClick={() => setFirst(1)}>First pages</button>
+      <button disabled={first === total - perView + 1} onClick={() => setFirst(total - perView + 1)}>Last pages</button>
+      <button disabled={previousCut === undefined} onClick={() => previousCut !== undefined && setFirst(previousCut)}>Previous cut</button>
+      <button disabled={nextCut === undefined} onClick={() => nextCut !== undefined && setFirst(nextCut)}>Next cut</button>
       <label>Jump to page <input type="number" min={1} max={total} value={first} onChange={e=>setFirst(Math.min(total, Math.max(1,Math.floor(Number(e.target.value)||1))))}/></label>
       <button disabled={first+perView>total} onClick={()=>setFirst(first+perView)}>Next pages</button></div>}
-    <footer><h3>Output preview</h3><div className="split-outputs">{output.slice(previewStart,previewStart+6).map((pages,i)=><div key={i}><strong>{output.length===1?stem+'-split.pdf':stem+'-part-'+String(previewStart+i+1).padStart(3,'0')+'.pdf'}</strong><small>{pages.length} {pages.length===1?'page':'pages'} · {pages.slice(0,6).map(p=>p+1).join(', ')}{pages.length>6?'…':''}</small></div>)}</div>
+    <footer><h3>Output preview</h3><div className="split-outputs">{output.slice(previewStart,previewStart+6).map((pages,i)=><div key={i}><strong>{filename(previewStart + i)}</strong><small>{pages.length} {pages.length===1?'page':'pages'} · {pages.slice(0,6).map(p=>p+1).join(', ')}{pages.length>6?'…':''}</small></div>)}</div>
       {output.length>6&&<div className="split-tools"><button disabled={!previewStart} onClick={()=>setPreviewPage(previewStart/6-1)}>Previous outputs</button><button disabled={previewStart+6>=output.length} onClick={()=>setPreviewPage(previewStart/6+1)}>Next outputs</button></div>}
       {notice&&<p role="status">{notice}</p>}</footer>
   </section>;
