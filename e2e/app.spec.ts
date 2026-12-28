@@ -148,3 +148,40 @@ test('visual cuts preview and export the same page order', async ({page})=>{
   }
   expect(widths).toEqual([[401,402,403],[404,405,406,407,408]]);
 });
+
+test('visual split tools navigate cuts and export their plan', async ({ page, context }) => {
+  const { readFile } = await import('node:fs/promises');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/');
+  await page.locator('aside').getByRole('button', { name: 'Split', exact: true }).click();
+  await page.locator('input[type=file]').first().setInputFiles({
+    name: 'Book.pdf', mimeType: 'application/pdf', buffer: await samplePdf(9),
+  });
+  const workspace = page.getByRole('region', { name: 'Visual split workspace' });
+  const button = (name: string) => workspace.getByRole('button', { name, exact: true });
+  const firstPage = workspace.locator('figcaption').first();
+  await workspace.getByLabel('Cut interval').fill('3');
+  await button('Apply interval').click();
+  await expect(page.getByLabel('Pages', { exact: true })).toHaveValue('1-3, 4-6, 7-9');
+  await button('Last pages').click();
+  await expect(firstPage).toHaveText('Page 4');
+  await button('Previous cut').click();
+  await expect(firstPage).toHaveText('Page 3');
+  await button('Next cut').click();
+  await expect(firstPage).toHaveText('Page 6');
+  await button('First pages').click();
+  await expect(firstPage).toHaveText('Page 1');
+  await workspace.getByLabel('Cut page', { exact: true }).fill('8');
+  await button('Toggle cut by page').click();
+  await expect(firstPage).toHaveText('Page 8');
+  await button('Copy ranges').click();
+  await expect(workspace.getByRole('status')).toHaveText('Page ranges copied.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('1-3, 4-6, 7-8, 9');
+  const pending = page.waitForEvent('download');
+  await button('Export CSV manifest').click();
+  const manifest = await pending;
+  expect(manifest.suggestedFilename()).toBe('Book-split-manifest.csv');
+  expect(await readFile((await manifest.path())!, 'utf8')).toBe(
+    'Filename,Pages\r\n"Book-part-001.pdf","1 2 3"\r\n"Book-part-002.pdf","4 5 6"\r\n"Book-part-003.pdf","7 8"\r\n"Book-part-004.pdf","9"',
+  );
+});
