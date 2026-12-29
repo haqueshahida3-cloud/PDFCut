@@ -4,6 +4,9 @@ export type Box = { x: number; y: number; w: number; h: number };
 export type Item = Box & { index: number; kind: string; text: string };
 export type NativeEdit =
   | { action: 'remove'; index: number }
+  | { action: 'removeMany'; indices: number[] }
+  | { action: 'moveMany'; indices: number[]; dx: number; dy: number }
+  | { action: 'layer'; index: number; direction: -1 | 1 }
   | { action: 'transform'; index: number; box: Box }
   | { action: 'color'; index: number; color: string }
   | { action: 'crop'; index: number; margin: number }
@@ -71,11 +74,30 @@ export function nativePage(m: WrappedPdfiumModule, bytes: Uint8Array, pageNumber
     const targets =
       edit.action === 'find'
         ? items.filter((i) => edit.search && i.kind === 'text' && i.text.includes(edit.search))
-        : items.filter((i) => i.index === edit.index);
+        : 'indices' in edit
+          ? items.filter(i => edit.indices.includes(i.index)).reverse()
+          : items.filter((i) => i.index === edit.index);
     check(targets.length, 'No matching page object.');
     for (const item of targets) {
       const obj = m.FPDFPage_GetObject(page, item.index);
       switch (edit.action) {
+        case 'layer': {
+          const destination = item.index + edit.direction;
+          check(destination >= 0 && destination < m.FPDFPage_CountObjects(page), 'The object is already at the edge of the stack.');
+          check(m.FPDFPage_RemoveObject(page, obj), 'Could not detach object.');
+          if (!m.FPDFPage_InsertObjectAtIndex(page, obj, destination)) {
+            m.FPDFPageObj_Destroy(obj);
+            throw Error('Could not reorder object.');
+          }
+          break;
+        }
+        case 'moveMany': {
+          check(Number.isFinite(edit.dx) && Number.isFinite(edit.dy), 'Invalid movement.');
+          m.FPDFPageObj_Transform(obj, 1, 0, 0, 1, edit.dx, edit.dy);
+          m.FPDFPageObj_TransformClipPath(obj, 1, 0, 0, 1, edit.dx, edit.dy);
+          break;
+        }
+        case 'removeMany':
         case 'remove':
           check(m.FPDFPage_RemoveObject(page, obj), 'Could not remove object.');
           m.FPDFPageObj_Destroy(obj);

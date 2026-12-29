@@ -4,11 +4,13 @@ import { Page, readFileBytes, outName } from '../components/Page';
 import { PdfCanvas } from '../components/PdfView';
 import { openPdf, type PdfDoc } from '../lib/pdfjs';
 import { saveOutput } from '../lib/output';
+import type { LayoutEdit } from '../lib/objects/layout';
 import type { Request } from '../lib/objects/editor.worker';
 import type { Item, Box } from '../lib/objects/native';
 
 type Stage = { bytes: Uint8Array; items: Item[]; count: number; page: number };
 type History = { past: Uint8Array[]; future: Uint8Array[] };
+const HISTORY_LIMIT = 20;
 const empty = (): History => ({ past: [], future: [] });
 const initialBox = { x: 40, y: 80, w: 160, h: 60 };
 async function asPng(file: File) {
@@ -40,6 +42,17 @@ export default function ObjectEditor() {
     [error, setError] = useState('');
   const [selected, setSelected] = useState<Item | null>(null),
     [box, setBox] = useState<Box>(initialBox);
+  const [selection, setSelection] = useState<number[]>([]);
+  const [snap, setSnap] = useState(false);
+  const [guides, setGuides] = useState(false);
+  const [rotation, setRotation] = useState(0);
+  const [tracking, setTracking] = useState(0);
+  const [lineSpacing, setLineSpacing] = useState(18);
+  const [paragraphSpacing, setParagraphSpacing] = useState(0);
+  const [opacity, setOpacity] = useState(100);
+  const [reflow, setReflow] = useState(false);
+  const [customFont, setCustomFont] = useState<{ name: string; bytes: Uint8Array } | null>(null);
+  const [clipboard, setClipboard] = useState<Extract<LayoutEdit, { action: 'text' }> | null>(null);
   const [value, setValue] = useState(''),
     [search, setSearch] = useState(''),
     [url, setUrl] = useState('https://');
@@ -83,7 +96,7 @@ export default function ObjectEditor() {
     return () => {
       active = false;
       setDoc(null);
-      if (loaded) void loaded.destroy();
+      if (loaded) void loaded.destroy().catch(() => undefined);
     };
   }, [stage]);
   function select(item: Item | null) {
@@ -114,6 +127,11 @@ export default function ObjectEditor() {
     }));
     const result = await new Promise<Omit<Stage, 'page'>>((resolve, reject) => {
       w.onmessage = ({ data }) => (data.error ? reject(Error(data.error)) : resolve(data));
+      w.onmessageerror = () => {
+        w.terminate();
+        worker.current = null;
+        reject(Error('Could not read the editor worker response.'));
+      };
       w.onerror = (e) => {
         w.terminate();
         worker.current = null;
@@ -123,11 +141,12 @@ export default function ObjectEditor() {
     });
     setStage({ ...result, page: request.page });
     select(null);
+    setSelection([]);
   }
   async function change(ops: Pick<Request, 'native' | 'layout'>) {
     if (!stage) return;
     await process({ ...ops, bytes: stage.bytes, page: stage.page });
-    setHistory((h) => ({ past: [...h.past, stage.bytes], future: [] }));
+    setHistory((h) => ({ past: [...h.past.slice(1 - HISTORY_LIMIT), stage.bytes], future: [] }));
   }
   function edit(ops: Pick<Request, 'native' | 'layout'>) {
     void run(() => change(ops));
@@ -146,6 +165,21 @@ export default function ObjectEditor() {
       );
     });
   }
+  const placedBox = (() => {
+    const axis = (key: 'x' | 'y') => {
+      const target = box[key];
+      if (guides) {
+        const nearby = stage?.items
+          .filter(item => item.kind !== 'link' && item.index !== selected?.index && !selection.includes(item.index))
+          .map(item => item[key])
+          .filter(value => Math.abs(value - target) <= 5)
+          .sort((a, b) => Math.abs(a - target) - Math.abs(b - target))[0];
+        if (nearby !== undefined) return nearby;
+      }
+      return snap ? Math.round(target / 10) * 10 : target;
+    };
+    return { ...box, x: axis('x'), y: axis('y') };
+  })();
   const textStyle = {
     action: 'text' as const,
     value,
@@ -156,7 +190,9 @@ export default function ObjectEditor() {
     underline,
     color,
     align,
-    box,
+    box: placedBox,
+    rotation, tracking, lineSpacing, paragraphSpacing, reflow, opacity: opacity / 100,
+    customFont: customFont?.bytes,
   };
   const button = (label: string, action: () => void, disabled = false) => (
     <button type="button" className="btn btn-secondary btn-sm" disabled={disabled} onClick={action}>
@@ -227,6 +263,24 @@ export default function ObjectEditor() {
                     ))}
                   </select>
                 </label>
+                <label className="block">
+                  Select multiple objects
+                  <select multiple size={5} className="input h-auto w-full" value={selection.map(String)}
+                    onChange={event => setSelection(Array.from(event.currentTarget.selectedOptions, option => Number(option.value)))}>
+                    {stage.items.filter(item => item.kind !== 'link').map(item => (
+                      <option key={item.index} value={item.index}>{item.kind} {item.index + 1} {item.text.slice(0, 60)}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {button('Move selected together', () => {
+                    const anchor = stage.items.find(item => item.kind !== 'link' && item.index === selection[0]);
+                    if (anchor) edit({ native: { action: 'moveMany', indices: selection, dx: placedBox.x - anchor.x, dy: placedBox.y - anchor.y } });
+                  }, !selection.length)}
+                  {button('Delete selected objects', () => edit({ native: { action: 'removeMany', indices: selection } }), !selection.length)}
+                  <label><input type="checkbox" checked={snap} onChange={event => setSnap(event.target.checked)} /> Snap to 10-point grid</label>
+                  <label><input type="checkbox" checked={guides} onChange={event => setGuides(event.target.checked)} /> Align to nearby object edges</label>
+                </div>
                 <div>Position and size in PDF points, measured from the bottom left</div>
                 <div className="grid grid-cols-4 gap-2">
                   {(Object.keys(box) as Array<keyof Box>).map((k) => (
@@ -245,8 +299,14 @@ export default function ObjectEditor() {
                   <div className="flex flex-wrap gap-2">
                     {selected.kind !== 'link' &&
                       button('Move or resize', () =>
-                        edit({ native: { action: 'transform', index: selected.index, box } }),
+                        edit({ native: { action: 'transform', index: selected.index, box: placedBox } }),
                       )}
+                    {selected.kind !== 'link' && (
+                      <>
+                        {button('Bring forward', () => edit({ native: { action: 'layer', index: selected.index, direction: 1 } }))}
+                        {button('Send backward', () => edit({ native: { action: 'layer', index: selected.index, direction: -1 } }))}
+                      </>
+                    )}
                     {button('Delete selected', () =>
                       edit(
                         selected.kind === 'link'
@@ -277,6 +337,25 @@ export default function ObjectEditor() {
                       ))}
                     </select>
                   </label>
+                  <label>
+                    Import TTF or OTF font
+                    <input type="file" accept=".ttf,.otf" onChange={event => {
+                      const file = event.currentTarget.files?.[0];
+                      event.currentTarget.value = '';
+                      if (file) void run(async () => {
+                        if (file.size > 16 * 1024 * 1024) throw Error('Choose a font smaller than 16 MB.');
+                        const bytes = await readFileBytes(file);
+                        const signature = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+                        if (bytes.length < 12 || ![0x00010000, 0x4f54544f].includes(signature.getUint32(0))) {
+                          throw Error('Choose a valid TrueType or OpenType font.');
+                        }
+                        setCustomFont({ name: file.name, bytes });
+                      });
+                    }} />
+                  </label>
+                  {customFont && (
+                    <span>{customFont.name} {button('Use standard font', () => setCustomFont(null))}</span>
+                  )}
                   <label>
                     Size{' '}
                     <input
@@ -313,6 +392,22 @@ export default function ObjectEditor() {
                     />{' '}
                     Underline
                   </label>
+                  {([
+                    ['Text rotation (degrees)', rotation, setRotation],
+                    ['Character spacing (pt)', tracking, setTracking],
+                    ['Line spacing (pt)', lineSpacing, setLineSpacing],
+                    ['Paragraph spacing (pt)', paragraphSpacing, setParagraphSpacing],
+                    ['New text and image opacity (%)', opacity, setOpacity],
+                  ] as const).map(([label, number, setter]) => (
+                    <label key={label}>{label}{' '}
+                      <input className="input w-20" type="number" value={number} onChange={e => setter(Number(e.target.value))} />
+                    </label>
+                  ))}
+                  <label><input type="checkbox" checked={reflow} onChange={e => setReflow(e.target.checked)} /> Wrap text to box width</label>
+                  {button('Copy text for another PDF', () => setClipboard({ ...textStyle, value: selected!.text }), selected?.kind !== 'text')}
+                  {button('Paste copied text', () => {
+                    if (clipboard) edit({ layout: { ...clipboard, box: placedBox } });
+                  }, !clipboard)}
                   {button('Add styled text', () => edit({ layout: textStyle }))}
                   {selected?.kind === 'text' && (
                     <>
@@ -349,7 +444,7 @@ export default function ObjectEditor() {
                             await change(
                               selected?.kind === 'image'
                                 ? { native: { action: 'replaceImage', index: selected.index, png } }
-                                : { layout: { action: 'image', png, box } },
+                                : { layout: { action: 'image', png, box: placedBox, opacity: opacity / 100 } },
                             );
                           });
                       }}

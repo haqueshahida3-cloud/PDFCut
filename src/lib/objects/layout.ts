@@ -1,3 +1,4 @@
+import fontkit from '@pdf-lib/fontkit';
 import {
   PDFDocument,
   PDFArray,
@@ -7,6 +8,7 @@ import {
   PDFHexString,
   StandardFonts,
   rgb,
+  degrees,
 } from 'pdf-lib';
 import type { Box, Item } from './native';
 
@@ -22,8 +24,15 @@ export type LayoutEdit =
       align: 'left' | 'center' | 'right';
       color: string;
       box: Box;
+      customFont?: Uint8Array;
+      rotation?: number;
+      tracking?: number;
+      lineSpacing?: number;
+      paragraphSpacing?: number;
+      opacity?: number;
+      reflow?: boolean;
     }
-  | { action: 'image'; png: Uint8Array; box: Box }
+  | { action: 'image'; png: Uint8Array; box: Box; opacity?: number }
   | { action: 'shape'; points: string; color: string; box: Box }
   | { action: 'background'; color: string }
   | { action: 'link'; index?: number; url: string; box: Box }
@@ -68,22 +77,61 @@ export async function layoutPage(bytes: Uint8Array, pageNo: number, edit?: Layou
         edit.family === 'Times'
           ? (edit.bold ? 'Bold' : '') + (edit.italic ? 'Italic' : '') || 'Roman'
           : (edit.bold ? 'Bold' : '') + (edit.italic ? 'Oblique' : '');
-      const font = await doc.embedFont((edit.family + (suffix ? '-' + suffix : '')) as StandardFonts);
-      if (!edit.value || !(edit.size > 0)) throw Error('Enter text and a positive font size.');
-      for (const [i, line] of edit.value.split('\n').entries()) {
-        const width = font.widthOfTextAtSize(line, edit.size);
-        const x =
-          edit.box.x +
-          (edit.box.w - width) * (edit.align === 'right' ? 1 : edit.align === 'center' ? 0.5 : 0);
-        const y = edit.box.y - i * edit.size * 1.2;
-        page.drawText(line, { x, y, font, size: edit.size, color: color(edit.color) });
-        if (edit.underline)
-          page.drawLine({
-            start: { x, y: y - 2 },
-            end: { x: x + width, y: y - 2 },
-            thickness: edit.size / 18,
-            color: color(edit.color),
-          });
+      const standardFont = (edit.family + (suffix ? '-' + suffix : '')) as StandardFonts;
+      if (edit.customFont) {
+        doc.registerFontkit(fontkit);
+      }
+      const font = edit.customFont
+        ? await doc.embedFont(edit.customFont, { subset: true })
+        : await doc.embedFont(standardFont);
+      if (!edit.value || !Number.isFinite(edit.size) || !(edit.size > 0)) throw Error('Enter text and a positive font size.');
+      const rotation = edit.rotation ?? 0;
+      const tracking = edit.tracking ?? 0;
+      const lineSpacing = edit.lineSpacing ?? edit.size * 1.2;
+      const paragraphSpacing = edit.paragraphSpacing ?? 0;
+      const opacity = edit.opacity ?? 1;
+      if (![rotation, tracking, lineSpacing, paragraphSpacing, opacity].every(Number.isFinite) ||
+          lineSpacing <= 0 || paragraphSpacing < 0 || opacity < 0 || opacity > 1)
+        throw Error('Invalid text spacing, rotation, or opacity.');
+      const angle = rotation * Math.PI / 180;
+      const point = (x: number, y: number) => ({
+        x: edit.box.x + x * Math.cos(angle) - y * Math.sin(angle),
+        y: edit.box.y + x * Math.sin(angle) + y * Math.cos(angle),
+      });
+      const measure = (line: string) => font.widthOfTextAtSize(line, edit.size) + Math.max(0, Array.from(line).length - 1) * tracking;
+      const style = { font, size: edit.size, color: color(edit.color), rotate: degrees(rotation), opacity };
+      let y = 0;
+      for (const paragraph of edit.value.replace(/\r\n?/g, '\n').split('\n')) {
+        const lines: string[] = [];
+        let current = '';
+        if (edit.reflow) {
+          for (const word of paragraph.trim().split(/\s+/)) {
+            const candidate = current ? current + ' ' + word : word;
+            if (current && measure(candidate) > edit.box.w) {
+              lines.push(current);
+              current = word;
+            } else current = candidate;
+          }
+          lines.push(current);
+        } else lines.push(paragraph);
+        for (const line of lines) {
+          const width = measure(line);
+          const x = (edit.box.w - width) * (edit.align === 'right' ? 1 : edit.align === 'center' ? 0.5 : 0);
+          if (tracking) {
+            let offset = x;
+            for (const glyph of line) {
+              page.drawText(glyph, { ...style, ...point(offset, y) });
+              offset += font.widthOfTextAtSize(glyph, edit.size) + tracking;
+            }
+          } else if (line) page.drawText(line, { ...style, ...point(x, y) });
+          if (edit.underline && line)
+            page.drawLine({
+              start: point(x, y - 2), end: point(x + width, y - 2),
+              thickness: edit.size / 18, color: style.color, opacity,
+            });
+          y -= lineSpacing;
+        }
+        y -= paragraphSpacing;
       }
       break;
     }
@@ -93,6 +141,7 @@ export async function layoutPage(bytes: Uint8Array, pageNo: number, edit?: Layou
         y: edit.box.y,
         width: edit.box.w,
         height: edit.box.h,
+        opacity: edit.opacity,
       });
       break;
     case 'shape': {

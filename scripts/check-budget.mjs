@@ -24,8 +24,9 @@ const cliPath = path.join(root, 'dist-electron', 'cli.cjs');
 const limits = {
   startupRaw: Number(process.env.PDFCUT_STARTUP_KB ?? 900) * 1024,
   startupGzip: Number(process.env.PDFCUT_STARTUP_GZIP_KB ?? 320) * 1024,
-  totalRaw: Number(process.env.PDFCUT_BUNDLE_KB ?? 3600) * 1024,
-  totalGzip: Number(process.env.PDFCUT_BUNDLE_GZIP_KB ?? 1250) * 1024,
+  // Font embedding adds Fontkit to the on-demand object editor worker.
+  totalRaw: Number(process.env.PDFCUT_BUNDLE_KB ?? 4400) * 1024,
+  totalGzip: Number(process.env.PDFCUT_BUNDLE_GZIP_KB ?? 1600) * 1024,
   cli: Number(process.env.PDFCUT_CLI_KB ?? 1600) * 1024,
 };
 
