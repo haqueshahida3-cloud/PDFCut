@@ -4,11 +4,13 @@ import { Page, readFileBytes, outName } from '../components/Page';
 import { PdfCanvas } from '../components/PdfView';
 import { openPdf, type PdfDoc } from '../lib/pdfjs';
 import { saveOutput } from '../lib/output';
+import type { LayoutEdit } from '../lib/objects/layout';
 import type { Request } from '../lib/objects/editor.worker';
 import type { Item, Box } from '../lib/objects/native';
 
 type Stage = { bytes: Uint8Array; items: Item[]; count: number; page: number };
 type History = { past: Uint8Array[]; future: Uint8Array[] };
+const HISTORY_LIMIT = 20;
 const empty = (): History => ({ past: [], future: [] });
 const initialBox = { x: 40, y: 80, w: 160, h: 60 };
 async function asPng(file: File) {
@@ -40,6 +42,19 @@ export default function ObjectEditor() {
     [error, setError] = useState('');
   const [selected, setSelected] = useState<Item | null>(null),
     [box, setBox] = useState<Box>(initialBox);
+  const [selection, setSelection] = useState<number[]>([]);
+  const [snap, setSnap] = useState(false);
+  const [guides, setGuides] = useState(false);
+  const [rotation, setRotation] = useState(0);
+  const [tracking, setTracking] = useState(0);
+  const [lineSpacing, setLineSpacing] = useState(18);
+  const [paragraphSpacing, setParagraphSpacing] = useState(0);
+  const [opacity, setOpacity] = useState(100);
+  const [reflow, setReflow] = useState(false);
+  const [table, setTable] = useState('');
+  const [customFont, setCustomFont] = useState<{ name: string; bytes: Uint8Array } | null>(null);
+  const [objectClipboard, setObjectClipboard] = useState<Omit<NonNullable<Request['copyFrom']>, 'box'> | null>(null);
+  const [clipboard, setClipboard] = useState<Extract<LayoutEdit, { action: 'text' }> | null>(null);
   const [value, setValue] = useState(''),
     [search, setSearch] = useState(''),
     [url, setUrl] = useState('https://');
@@ -83,7 +98,7 @@ export default function ObjectEditor() {
     return () => {
       active = false;
       setDoc(null);
-      if (loaded) void loaded.destroy();
+      if (loaded) void loaded.destroy().catch(() => undefined);
     };
   }, [stage]);
   function select(item: Item | null) {
@@ -114,6 +129,11 @@ export default function ObjectEditor() {
     }));
     const result = await new Promise<Omit<Stage, 'page'>>((resolve, reject) => {
       w.onmessage = ({ data }) => (data.error ? reject(Error(data.error)) : resolve(data));
+      w.onmessageerror = () => {
+        w.terminate();
+        worker.current = null;
+        reject(Error('Could not read the editor worker response.'));
+      };
       w.onerror = (e) => {
         w.terminate();
         worker.current = null;
@@ -123,13 +143,14 @@ export default function ObjectEditor() {
     });
     setStage({ ...result, page: request.page });
     select(null);
+    setSelection([]);
   }
-  async function change(ops: Pick<Request, 'native' | 'layout'>) {
+  async function change(ops: Pick<Request, 'native' | 'layout' | 'copyFrom'>) {
     if (!stage) return;
     await process({ ...ops, bytes: stage.bytes, page: stage.page });
-    setHistory((h) => ({ past: [...h.past, stage.bytes], future: [] }));
+    setHistory((h) => ({ past: [...h.past.slice(1 - HISTORY_LIMIT), stage.bytes], future: [] }));
   }
-  function edit(ops: Pick<Request, 'native' | 'layout'>) {
+  function edit(ops: Pick<Request, 'native' | 'layout' | 'copyFrom'>) {
     void run(() => change(ops));
   }
   function travel(back: boolean) {
@@ -146,6 +167,68 @@ export default function ObjectEditor() {
       );
     });
   }
+  const guide = (key: 'x' | 'y') => {
+    if (!guides) return undefined;
+    return stage?.items
+      .filter(item => item.kind !== 'link' && item.index !== selected?.index && !selection.includes(item.index))
+      .map(item => item[key])
+      .filter(value => Math.abs(value - box[key]) <= 5)
+      .sort((a, b) => Math.abs(a - box[key]) - Math.abs(b - box[key]))[0];
+  };
+  const guideX = guide('x');
+  const guideY = guide('y');
+  const placedBox = {
+    ...box,
+    x: guideX ?? (snap ? Math.round(box.x / 10) * 10 : box.x),
+    y: guideY ?? (snap ? Math.round(box.y / 10) * 10 : box.y),
+  };
+  const [guidePositions, setGuidePositions] = useState<{ x?: number; y?: number }>({});
+  useEffect(() => {
+    let active = true;
+    if (!doc || !stage || (guideX === undefined && guideY === undefined)) {
+      setGuidePositions({});
+      return;
+    }
+    void doc.getPage(stage.page + 1).then(page => {
+      if (!active) return;
+      const viewport = page.getViewport({ scale: 1 });
+      if (viewport.rotation % 360) {
+        setGuidePositions({});
+        return;
+      }
+      const [x, y] = viewport.convertToViewportPoint(guideX ?? 0, guideY ?? 0);
+      setGuidePositions({ x: guideX === undefined ? undefined : x / viewport.width, y: guideY === undefined ? undefined : y / viewport.height });
+    }).catch(() => { if (active) setGuidePositions({}); });
+    return () => { active = false; };
+  }, [doc, stage, guideX, guideY]);
+
+  function objectSource() {
+    if (!stage) return null;
+    const indices = selection.length ? selection : selected && selected.kind !== 'link' ? [selected.index] : [];
+    const objects = stage.items.filter(item => item.kind !== 'link' && indices.includes(item.index));
+    if (!objects.length) return null;
+    // A small margin preserves stroke caps at the boundaries.
+    const x = Math.min(...objects.map(item => item.x)) - 1;
+    const y = Math.min(...objects.map(item => item.y)) - 1;
+    const w = Math.max(...objects.map(item => item.x + item.w)) - x + 1;
+    const h = Math.max(...objects.map(item => item.y + item.h)) - y + 1;
+    return { bytes: stage.bytes, page: stage.page, indices, bounds: { x, y, w, h } };
+  }
+  const selectedText = stage?.items
+    .filter(item => item.kind === 'text' && selection.includes(item.index))
+    .sort((a, b) => b.y - a.y || a.x - b.x) ?? [];
+  const contiguous = selection.length > 1 &&
+    selection.every((index, position) => index === selection[0] + position);
+
+  function loadTableCells() {
+    const rows: Item[][] = [];
+    for (const item of selectedText) {
+      const last = rows.at(-1);
+      if (last && Math.abs(last[0].y - item.y) <= 3) last.push(item);
+      else rows.push([item]);
+    }
+    setTable(rows.map(row => row.sort((a, b) => a.x - b.x).map(cell => cell.text.replace(/[\t\r\n]/g, ' ')).join('\t')).join('\n'));
+  }
   const textStyle = {
     action: 'text' as const,
     value,
@@ -156,7 +239,9 @@ export default function ObjectEditor() {
     underline,
     color,
     align,
-    box,
+    box: placedBox,
+    rotation, tracking, lineSpacing, paragraphSpacing, reflow, opacity: opacity / 100,
+    customFont: customFont?.bytes,
   };
   const button = (label: string, action: () => void, disabled = false) => (
     <button type="button" className="btn btn-secondary btn-sm" disabled={disabled} onClick={action}>
@@ -207,7 +292,11 @@ export default function ObjectEditor() {
             </div>
             <div className="grid gap-4 lg:grid-cols-2">
               <div className="overflow-auto">
-                {doc && <PdfCanvas doc={doc} pageNo={stage.page + 1} width={460} height={460 * ratio} />}
+                {doc && <div className="relative w-fit">
+                  <PdfCanvas doc={doc} pageNo={stage.page + 1} width={460} height={460 * ratio} />
+                  {guidePositions.x !== undefined && <span aria-hidden className="pointer-events-none absolute inset-y-0 border-l-2 border-dashed border-accent" style={{ left: `${guidePositions.x * 100}%` }} />}
+                  {guidePositions.y !== undefined && <span aria-hidden className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-accent" style={{ top: `${guidePositions.y * 100}%` }} />}
+                </div>}
               </div>
               <div className="space-y-3">
                 <label>
@@ -222,11 +311,41 @@ export default function ObjectEditor() {
                     <option value="">New object</option>
                     {stage.items.map((i) => (
                       <option key={i.kind + i.index} value={i.kind + i.index}>
-                        {i.kind} {i.index + 1} {i.text.slice(0, 60)}
+                        {i.group ? 'group' : i.kind} {i.index + 1} {i.text.slice(0, 60)}
                       </option>
                     ))}
                   </select>
                 </label>
+                <label className="block">
+                  Select multiple objects
+                  <select multiple size={5} className="input h-auto w-full" value={selection.map(String)}
+                    onChange={event => setSelection(Array.from(event.currentTarget.selectedOptions, option => Number(option.value)))}>
+                    {stage.items.filter(item => item.kind !== 'link').map(item => (
+                      <option key={item.index} value={item.index}>{item.kind} {item.index + 1} {item.text.slice(0, 60)}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {button('Move selected together', () => {
+                    const anchor = stage.items.find(item => item.kind !== 'link' && item.index === selection[0]);
+                    if (anchor) edit({ native: { action: 'moveMany', indices: selection, dx: placedBox.x - anchor.x, dy: placedBox.y - anchor.y } });
+                  }, !selection.length)}
+                  {button('Delete selected objects', () => edit({ native: { action: 'removeMany', indices: selection } }), !selection.length)}
+                  {button('Copy objects', () => setObjectClipboard(objectSource()), !selection.length && (!selected || selected.kind === 'link'))}
+                  {button('Paste objects', () => {
+                    if (objectClipboard) edit({ copyFrom: { ...objectClipboard, box: { ...objectClipboard.bounds, x: placedBox.x, y: placedBox.y } } });
+                  }, !objectClipboard)}
+                  {button('Group selected objects', () => {
+                    const source = objectSource();
+                    if (source) edit({ native: { action: 'removeMany', indices: source.indices }, copyFrom: { ...source, box: source.bounds, groupAt: source.indices[0] } });
+                  }, !contiguous)}
+                  {button('Ungroup selected object', () => {
+                    if (selected?.group) edit({ native: { action: 'ungroup', index: selected.index } });
+                  }, !selected?.group)}
+                  <span className="text-xs text-muted">Group adjacent layers to retain their stacking order.</span>
+                  <label><input type="checkbox" checked={snap} onChange={event => setSnap(event.target.checked)} /> Snap to 10-point grid</label>
+                  <label><input type="checkbox" checked={guides} onChange={event => setGuides(event.target.checked)} /> Align to nearby object edges</label>
+                </div>
                 <div>Position and size in PDF points, measured from the bottom left</div>
                 <div className="grid grid-cols-4 gap-2">
                   {(Object.keys(box) as Array<keyof Box>).map((k) => (
@@ -245,8 +364,14 @@ export default function ObjectEditor() {
                   <div className="flex flex-wrap gap-2">
                     {selected.kind !== 'link' &&
                       button('Move or resize', () =>
-                        edit({ native: { action: 'transform', index: selected.index, box } }),
+                        edit({ native: { action: 'transform', index: selected.index, box: placedBox } }),
                       )}
+                    {selected.kind !== 'link' && (
+                      <>
+                        {button('Bring forward', () => edit({ native: { action: 'layer', index: selected.index, direction: 1 } }))}
+                        {button('Send backward', () => edit({ native: { action: 'layer', index: selected.index, direction: -1 } }))}
+                      </>
+                    )}
                     {button('Delete selected', () =>
                       edit(
                         selected.kind === 'link'
@@ -277,6 +402,25 @@ export default function ObjectEditor() {
                       ))}
                     </select>
                   </label>
+                  <label>
+                    Import TTF or OTF font
+                    <input type="file" accept=".ttf,.otf" onChange={event => {
+                      const file = event.currentTarget.files?.[0];
+                      event.currentTarget.value = '';
+                      if (file) void run(async () => {
+                        if (file.size > 16 * 1024 * 1024) throw Error('Choose a font smaller than 16 MB.');
+                        const bytes = await readFileBytes(file);
+                        const signature = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+                        if (bytes.length < 12 || ![0x00010000, 0x4f54544f].includes(signature.getUint32(0))) {
+                          throw Error('Choose a valid TrueType or OpenType font.');
+                        }
+                        setCustomFont({ name: file.name, bytes });
+                      });
+                    }} />
+                  </label>
+                  {customFont && (
+                    <span>{customFont.name} {button('Use standard font', () => setCustomFont(null))}</span>
+                  )}
                   <label>
                     Size{' '}
                     <input
@@ -313,6 +457,26 @@ export default function ObjectEditor() {
                     />{' '}
                     Underline
                   </label>
+                  {([
+                    ['Text rotation (degrees)', rotation, setRotation],
+                    ['Character spacing (pt)', tracking, setTracking],
+                    ['Line spacing (pt)', lineSpacing, setLineSpacing],
+                    ['Paragraph spacing (pt)', paragraphSpacing, setParagraphSpacing],
+                    ['New text and image opacity (%)', opacity, setOpacity],
+                  ] as const).map(([label, number, setter]) => (
+                    <label key={label}>{label}{' '}
+                      <input className="input w-20" type="number" value={number} onChange={e => setter(Number(e.target.value))} />
+                    </label>
+                  ))}
+                  <label><input type="checkbox" checked={reflow} onChange={e => setReflow(e.target.checked)} /> Wrap text to box width</label>
+                  {button('Copy text for another PDF', () => setClipboard({ ...textStyle, value: selected!.text }), selected?.kind !== 'text')}
+                  {button('Paste copied text', () => {
+                    if (clipboard) edit({ layout: { ...clipboard, box: placedBox } });
+                  }, !clipboard)}
+                  {button('Reflow selected text', () => {
+                    edit({ native: { action: 'removeMany', indices: selectedText.map(item => item.index) },
+                      layout: { ...textStyle, value: selectedText.map(item => item.text).join(' '), reflow: true } });
+                  }, !selectedText.length || selectedText.length !== selection.length)}
                   {button('Add styled text', () => edit({ layout: textStyle }))}
                   {selected?.kind === 'text' && (
                     <>
@@ -325,6 +489,24 @@ export default function ObjectEditor() {
                     </>
                   )}
                 </div>
+                <details>
+                  <summary className="cursor-pointer font-medium">Table editor</summary>
+                  <p className="text-sm text-muted">Load selected text cells into a tab-separated grid, edit the values, then draw a table in the position and size above.</p>
+                  {button('Load selected table cells', loadTableCells, !selectedText.length || selectedText.length !== selection.length)}
+                  <label className="block">Table cells (tab-separated)
+                    <textarea className="input h-28 w-full" value={table} onChange={e => setTable(e.target.value)} />
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {button('Insert table', () => edit({ layout: {
+                      action: 'table', cells: table.replace(/\r\n?/g, '\n').split('\n').map(row => row.split('\t')),
+                      box: placedBox, size, color,
+                    } }), !table.trim())}
+                    {button('Replace selected cells', () => edit({
+                      native: { action: 'removeMany', indices: selectedText.map(item => item.index) },
+                      layout: { action: 'table', cells: table.replace(/\r\n?/g, '\n').split('\n').map(row => row.split('\t')), box: placedBox, size, color },
+                    }), !table.trim() || !selectedText.length || selectedText.length !== selection.length)}
+                  </div>
+                </details>
                 <label>
                   Find on this page{' '}
                   <input className="input" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -349,7 +531,7 @@ export default function ObjectEditor() {
                             await change(
                               selected?.kind === 'image'
                                 ? { native: { action: 'replaceImage', index: selected.index, png } }
-                                : { layout: { action: 'image', png, box } },
+                                : { layout: { action: 'image', png, box: placedBox, opacity: opacity / 100 } },
                             );
                           });
                       }}

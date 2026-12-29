@@ -1,3 +1,4 @@
+import fontkit from '@pdf-lib/fontkit';
 import {
   PDFDocument,
   PDFArray,
@@ -7,6 +8,9 @@ import {
   PDFHexString,
   StandardFonts,
   rgb,
+  degrees,
+  beginMarkedContent,
+  endMarkedContent,
 } from 'pdf-lib';
 import type { Box, Item } from './native';
 
@@ -22,8 +26,17 @@ export type LayoutEdit =
       align: 'left' | 'center' | 'right';
       color: string;
       box: Box;
+      customFont?: Uint8Array;
+      rotation?: number;
+      tracking?: number;
+      lineSpacing?: number;
+      paragraphSpacing?: number;
+      opacity?: number;
+      reflow?: boolean;
     }
-  | { action: 'image'; png: Uint8Array; box: Box }
+  | { action: 'pasteObjects'; source: Uint8Array; sourcePage: number; bounds: Box; box: Box; group?: boolean }
+  | { action: 'table'; cells: string[][]; box: Box; size: number; color: string }
+  | { action: 'image'; png: Uint8Array; box: Box; opacity?: number }
   | { action: 'shape'; points: string; color: string; box: Box }
   | { action: 'background'; color: string }
   | { action: 'link'; index?: number; url: string; box: Box }
@@ -68,22 +81,95 @@ export async function layoutPage(bytes: Uint8Array, pageNo: number, edit?: Layou
         edit.family === 'Times'
           ? (edit.bold ? 'Bold' : '') + (edit.italic ? 'Italic' : '') || 'Roman'
           : (edit.bold ? 'Bold' : '') + (edit.italic ? 'Oblique' : '');
-      const font = await doc.embedFont((edit.family + (suffix ? '-' + suffix : '')) as StandardFonts);
-      if (!edit.value || !(edit.size > 0)) throw Error('Enter text and a positive font size.');
-      for (const [i, line] of edit.value.split('\n').entries()) {
-        const width = font.widthOfTextAtSize(line, edit.size);
-        const x =
-          edit.box.x +
-          (edit.box.w - width) * (edit.align === 'right' ? 1 : edit.align === 'center' ? 0.5 : 0);
-        const y = edit.box.y - i * edit.size * 1.2;
-        page.drawText(line, { x, y, font, size: edit.size, color: color(edit.color) });
-        if (edit.underline)
-          page.drawLine({
-            start: { x, y: y - 2 },
-            end: { x: x + width, y: y - 2 },
-            thickness: edit.size / 18,
-            color: color(edit.color),
-          });
+      const standardFont = (edit.family + (suffix ? '-' + suffix : '')) as StandardFonts;
+      if (edit.customFont) {
+        doc.registerFontkit(fontkit);
+      }
+      const font = edit.customFont
+        ? await doc.embedFont(edit.customFont, { subset: true })
+        : await doc.embedFont(standardFont);
+      if (!edit.value || !Number.isFinite(edit.size) || !(edit.size > 0)) throw Error('Enter text and a positive font size.');
+      const rotation = edit.rotation ?? 0;
+      const tracking = edit.tracking ?? 0;
+      const lineSpacing = edit.lineSpacing ?? edit.size * 1.2;
+      const paragraphSpacing = edit.paragraphSpacing ?? 0;
+      const opacity = edit.opacity ?? 1;
+      if (![rotation, tracking, lineSpacing, paragraphSpacing, opacity].every(Number.isFinite) ||
+          lineSpacing <= 0 || paragraphSpacing < 0 || opacity < 0 || opacity > 1)
+        throw Error('Invalid text spacing, rotation, or opacity.');
+      const angle = rotation * Math.PI / 180;
+      const point = (x: number, y: number) => ({
+        x: edit.box.x + x * Math.cos(angle) - y * Math.sin(angle),
+        y: edit.box.y + x * Math.sin(angle) + y * Math.cos(angle),
+      });
+      const measure = (line: string) => font.widthOfTextAtSize(line, edit.size) + Math.max(0, Array.from(line).length - 1) * tracking;
+      const style = { font, size: edit.size, color: color(edit.color), rotate: degrees(rotation), opacity };
+      let y = 0;
+      for (const paragraph of edit.value.replace(/\r\n?/g, '\n').split('\n')) {
+        const lines: string[] = [];
+        let current = '';
+        if (edit.reflow) {
+          for (const word of paragraph.trim().split(/\s+/)) {
+            const candidate = current ? current + ' ' + word : word;
+            if (current && measure(candidate) > edit.box.w) {
+              lines.push(current);
+              current = word;
+            } else current = candidate;
+          }
+          lines.push(current);
+        } else lines.push(paragraph);
+        for (const line of lines) {
+          const width = measure(line);
+          const x = (edit.box.w - width) * (edit.align === 'right' ? 1 : edit.align === 'center' ? 0.5 : 0);
+          if (tracking) {
+            let offset = x;
+            for (const glyph of line) {
+              page.drawText(glyph, { ...style, ...point(offset, y) });
+              offset += font.widthOfTextAtSize(glyph, edit.size) + tracking;
+            }
+          } else if (line) page.drawText(line, { ...style, ...point(x, y) });
+          if (edit.underline && line)
+            page.drawLine({
+              start: point(x, y - 2), end: point(x + width, y - 2),
+              thickness: edit.size / 18, color: style.color, opacity,
+            });
+          y -= lineSpacing;
+        }
+        y -= paragraphSpacing;
+      }
+      break;
+    }
+    case 'pasteObjects': {
+      const source = await PDFDocument.load(edit.source);
+      const sourcePage = source.getPage(edit.sourcePage);
+      if (sourcePage.getRotation().angle % 360 !== 0) throw Error('Copying from a rotated source page is currently unsupported.');
+      const { x, y, w, h } = edit.bounds;
+      if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) {
+        throw Error('The copied objects have no visible area.');
+      }
+      const embedded = await doc.embedPage(sourcePage, { left: x, bottom: y, right: x + w, top: y + h });
+      if (edit.group) page.pushOperators(beginMarkedContent('PDFCutGroup'));
+      page.drawPage(embedded, { x: edit.box.x, y: edit.box.y, width: edit.box.w, height: edit.box.h });
+      if (edit.group) page.pushOperators(endMarkedContent());
+      break;
+    }
+    case 'table': {
+      const cols = edit.cells[0]?.length;
+      if (!cols || edit.cells.length > 200 || cols > 30 || edit.cells.some(row => row.length !== cols))
+        throw Error('Use a rectangular table with up to 200 rows and 30 columns.');
+      if (!Number.isFinite(edit.size) || edit.size <= 0) throw Error('Enter a positive table text size.');
+      const font = await doc.embedFont(StandardFonts.Helvetica);
+      const width = edit.box.w / cols;
+      const height = edit.box.h / edit.cells.length;
+      if (height < edit.size + 4 || width < 8) throw Error('Increase the table size or reduce the font size.');
+      for (const [rowIndex, row] of edit.cells.entries()) {
+        for (const [columnIndex, text] of row.entries()) {
+          if (font.widthOfTextAtSize(text, edit.size) > width - 8) throw Error('A table cell is too narrow for its text.');
+          const x = edit.box.x + columnIndex * width;
+          const y = edit.box.y + edit.box.h - (rowIndex + 1) * height;
+          page.drawRectangle({ x, y, width, height, borderWidth: 0.5, borderColor: color(edit.color) });
+          if (text) page.drawText(text, { x: x + 4, y: y + (height - edit.size) / 2, size: edit.size, color: color(edit.color), font });
+        }
       }
       break;
     }
@@ -93,6 +179,7 @@ export async function layoutPage(bytes: Uint8Array, pageNo: number, edit?: Layou
         y: edit.box.y,
         width: edit.box.w,
         height: edit.box.h,
+        opacity: edit.opacity,
       });
       break;
     case 'shape': {

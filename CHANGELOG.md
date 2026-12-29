@@ -4,6 +4,17 @@ All notable changes to PDFCut are documented here. The project follows
 [Semantic Versioning](https://semver.org/). Microsoft Store packages use the four-part
 form `MAJOR.MINOR.PATCH.0`, so `package.json` `2.1.0` becomes AppX `2.1.0.0`.
 
+## [7.0.0]
+
+- Select, move, or delete multiple page objects. Reorder individual objects in the page stack.
+- Snap edited positions to a 10-point grid or align to nearby object edges.
+- Rotate styled text, adjust character, line, and paragraph spacing, and wrap newly styled text to its box.
+- Import TrueType or OpenType fonts and embed a subset in the saved PDF.
+- Set opacity for newly drawn text and images. Copy editable text between PDFs within the Object Editor.
+- Group adjacent layers, ungroup PDFCut groups, copy object artwork between PDFs, and show alignment guides.
+- Load selected text cells into a table grid for editing, and reflow selected native text into a new layout box.
+- Preserve the low-resolution preview while the sharp page renders, handle unreadable worker messages, and cap editor undo history.
+
 ## [6.0.0]
 
 - Liquid Glass surfaces and motion-speed-aware transitions with reduced-motion, contrast and performance settings.

@@ -83,3 +83,50 @@ it('inserts, replaces, crops and deletes a native image and keeps the second pag
   bytes = nativePage(engine, bytes, 0, { action: 'remove', index: 0 }).bytes;
   expect(nativePage(engine, bytes, 0)).toMatchObject({ items: [], count: 2 });
 });
+
+it('reorders native layers and moves and deletes multiple objects in one transaction', async () => {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage();
+  page.drawText('First', { x: 30, y: 40 });
+  page.drawText('Second', { x: 60, y: 80 });
+  let bytes = await doc.save();
+  const inspect = () => nativePage(engine, bytes, 0).items;
+  bytes = nativePage(engine, bytes, 0, { action: 'layer', index: 0, direction: 1 }).bytes;
+  expect(inspect().map(item => item.text)).toEqual(['Second', 'First']);
+  const before = inspect();
+  bytes = nativePage(engine, bytes, 0, { action: 'moveMany', indices: [0, 1], dx: 10, dy: 20 }).bytes;
+  expect(inspect().map(item => item.x)).toEqual(before.map(item => expect.closeTo(item.x + 10)));
+  bytes = nativePage(engine, bytes, 0, { action: 'removeMany', indices: [0, 1] }).bytes;
+  expect(inspect()).toHaveLength(0);
+});
+
+it('wraps styled text into editable PDF lines and applies paragraph spacing', async () => {
+  const { bytes } = await layoutPage(await blank(), 0, {
+    action: 'text', value: 'Hello world\nFinal', family: 'Helvetica', size: 15,
+    bold: false, italic: false, underline: false, align: 'left', color: '#335599',
+    box: { ...box, w: 50 }, reflow: true, lineSpacing: 20, paragraphSpacing: 12, opacity: 0.5,
+  });
+  const items = nativePage(engine, bytes, 0).items;
+  expect(items.map(item => item.text)).toEqual(['Hello', 'world', 'Final']);
+  expect(items[0].y - items[2].y).toBeCloseTo(52, 0);
+});
+
+it('copies appearance as a PDF form and restores group objects', async () => {
+  const source = await PDFDocument.create();
+  const page = source.addPage([300, 400]);
+  page.drawText('Keep', { x: 40, y: 50 });
+  page.drawRectangle({ x: 70, y: 80, width: 20, height: 15 });
+  page.drawText('Exclude', { x: 150, y: 100 });
+  const isolated = nativePage(engine, await source.save(), 0, { action: 'isolate', indices: [0, 1] });
+  const pasted = await layoutPage(await blank(), 0, {
+    action: 'pasteObjects', source: isolated.bytes, sourcePage: 0,
+    group: true, bounds: { x: 35, y: 40, w: 65, h: 60 }, box: { x: 55, y: 60, w: 65, h: 60 },
+  });
+  const form = nativePage(engine, pasted.bytes, 0).items;
+  expect(form.map(item => [item.kind, item.group])).toEqual([['form', true]]);
+  const flat = nativePage(engine, pasted.bytes, 0, { action: 'ungroup', index: form[0].index });
+  const items = nativePage(engine, flat.bytes, 0).items;
+  expect(items.map(item => item.kind)).toEqual(['text', 'path']);
+  expect(items[0].text).toBe('Keep');
+  expect(items[1].x).toBeCloseTo(90);
+});

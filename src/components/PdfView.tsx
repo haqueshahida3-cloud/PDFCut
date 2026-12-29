@@ -164,8 +164,14 @@ export function PdfCanvas({
       // Yield once so the low-resolution preview is painted before the sharp pass takes the thread.
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       if (!alive) return;
-      task = renderPageTo(page, canvas, full, showAnnotations);
+      const sharp = document.createElement('canvas');
+      task = renderPageTo(page, sharp, full, showAnnotations);
       await task.promise;
+      if (alive) {
+        canvas.width = sharp.width;
+        canvas.height = sharp.height;
+        canvas.getContext('2d')?.drawImage(sharp, 0, 0);
+      }
       page.cleanup();
     };
     run().catch((e: unknown) => {
