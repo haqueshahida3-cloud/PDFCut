@@ -9,6 +9,8 @@ import {
   StandardFonts,
   rgb,
   degrees,
+  beginMarkedContent,
+  endMarkedContent,
 } from 'pdf-lib';
 import type { Box, Item } from './native';
 
@@ -32,6 +34,8 @@ export type LayoutEdit =
       opacity?: number;
       reflow?: boolean;
     }
+  | { action: 'pasteObjects'; source: Uint8Array; sourcePage: number; bounds: Box; box: Box; group?: boolean }
+  | { action: 'table'; cells: string[][]; box: Box; size: number; color: string }
   | { action: 'image'; png: Uint8Array; box: Box; opacity?: number }
   | { action: 'shape'; points: string; color: string; box: Box }
   | { action: 'background'; color: string }
@@ -132,6 +136,40 @@ export async function layoutPage(bytes: Uint8Array, pageNo: number, edit?: Layou
           y -= lineSpacing;
         }
         y -= paragraphSpacing;
+      }
+      break;
+    }
+    case 'pasteObjects': {
+      const source = await PDFDocument.load(edit.source);
+      const sourcePage = source.getPage(edit.sourcePage);
+      if (sourcePage.getRotation().angle % 360 !== 0) throw Error('Copying from a rotated source page is currently unsupported.');
+      const { x, y, w, h } = edit.bounds;
+      if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) {
+        throw Error('The copied objects have no visible area.');
+      }
+      const embedded = await doc.embedPage(sourcePage, { left: x, bottom: y, right: x + w, top: y + h });
+      if (edit.group) page.pushOperators(beginMarkedContent('PDFCutGroup'));
+      page.drawPage(embedded, { x: edit.box.x, y: edit.box.y, width: edit.box.w, height: edit.box.h });
+      if (edit.group) page.pushOperators(endMarkedContent());
+      break;
+    }
+    case 'table': {
+      const cols = edit.cells[0]?.length;
+      if (!cols || edit.cells.length > 200 || cols > 30 || edit.cells.some(row => row.length !== cols))
+        throw Error('Use a rectangular table with up to 200 rows and 30 columns.');
+      if (!Number.isFinite(edit.size) || edit.size <= 0) throw Error('Enter a positive table text size.');
+      const font = await doc.embedFont(StandardFonts.Helvetica);
+      const width = edit.box.w / cols;
+      const height = edit.box.h / edit.cells.length;
+      if (height < edit.size + 4 || width < 8) throw Error('Increase the table size or reduce the font size.');
+      for (const [rowIndex, row] of edit.cells.entries()) {
+        for (const [columnIndex, text] of row.entries()) {
+          if (font.widthOfTextAtSize(text, edit.size) > width - 8) throw Error('A table cell is too narrow for its text.');
+          const x = edit.box.x + columnIndex * width;
+          const y = edit.box.y + edit.box.h - (rowIndex + 1) * height;
+          page.drawRectangle({ x, y, width, height, borderWidth: 0.5, borderColor: color(edit.color) });
+          if (text) page.drawText(text, { x: x + 4, y: y + (height - edit.size) / 2, size: edit.size, color: color(edit.color), font });
+        }
       }
       break;
     }

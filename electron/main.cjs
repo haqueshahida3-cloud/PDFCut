@@ -298,7 +298,20 @@ function runSelfTest() {
                 bridge: !!(window.pdfcut && window.pdfcut.isElectron),
                 title: document.title,
                 text: document.body.innerText.slice(0, 120),
-                painted: (() => { const c = document.querySelector('canvas[aria-label^="Page"]'); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 64) { if (d[i] < 250 || d[i + 1] < 250 || d[i + 2] < 250) n++; } return n; })(),
+                pixels: (() => {
+                  const c = document.querySelector('canvas[aria-label^="Page"]');
+                  const counts = { red: 0, black: 0, white: 0 };
+                  if (!c?.width) return counts;
+                  const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+                  for (let i = 0; i < data.length; i += 64) {
+                    const [r, g, b, a] = data.subarray(i, i + 4);
+                    if (a < 245) continue;
+                    if (r > 230 && g < 30 && b < 30) counts.red++;
+                    if (r < 30 && g < 30 && b < 30) counts.black++;
+                    if (r > 245 && g > 245 && b > 245) counts.white++;
+                  }
+                  return counts;
+                })(),
                 desktop: document.documentElement.dataset.desktop || null,
                 loadMs: nav ? Math.round(nav.domContentLoadedEventEnd) : null,
                 readyMs: ready ? Math.round(ready.startTime) : null,
@@ -308,9 +321,10 @@ function runSelfTest() {
           );
         let info = await probe();
         // A cold Windows runner can take longer than the base wait to fetch and paint the first page.
-        if (wantsPdf && info.painted === 0) {
+        const colorPass = (sample) => Object.values(sample.pixels).every((count) => count >= 30);
+        if (wantsPdf && !colorPass(info)) {
           const deadline = Date.now() + 15000;
-          while (Date.now() < deadline && info.painted === 0) {
+          while (Date.now() < deadline && !colorPass(info)) {
             await new Promise((resolve) => setTimeout(resolve, 250));
             info = await probe();
           }
@@ -355,8 +369,8 @@ function runSelfTest() {
         fs.writeFileSync(selfTestOutput, image.toPNG());
         const toolsOk = !toolCheck || (toolCheck.clicked >= 15 && toolCheck.distinct >= Math.min(15, toolCheck.clicked - 2));
         const workerOk = !process.env.PDFCUT_SELFTEST || (typeof workerPing === 'number' && workerPing > 0);
-        const ok = info.bridge && info.desktop === 'true' && info.text.length > 0 && (!wantsPdf || info.painted > 0) && toolsOk && workerOk;
-        const report = { ok, ...info, workerPing, tools: toolCheck, processStartupMs: Date.now() - startedAt, checkedAt: new Date().toISOString() };
+        const ok = info.bridge && info.desktop === 'true' && info.text.length > 0 && (!wantsPdf || colorPass(info)) && !wc.isCrashed() && toolsOk && workerOk;
+        const report = { ok, ...info, painted: info.pixels.red + info.pixels.black, workerPing, tools: toolCheck, processStartupMs: Date.now() - startedAt, checkedAt: new Date().toISOString() };
         fs.writeFileSync(`${selfTestOutput}.json`, `${JSON.stringify(report, null, 2)}\n`);
         process.stdout.write(`SELFTEST ${ok ? 'OK' : 'FAILED'} ${JSON.stringify(report)}\n`);
         app.exit(ok ? 0 : 2);

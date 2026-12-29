@@ -1,12 +1,15 @@
 import type { WrappedPdfiumModule } from '@embedpdf/pdfium';
 
 export type Box = { x: number; y: number; w: number; h: number };
-export type Item = Box & { index: number; kind: string; text: string };
+export type Item = Box & { index: number; kind: string; text: string; group?: boolean };
 export type NativeEdit =
   | { action: 'remove'; index: number }
   | { action: 'removeMany'; indices: number[] }
+  | { action: 'isolate'; indices: number[] }
+  | { action: 'ungroup'; index: number }
   | { action: 'moveMany'; indices: number[]; dx: number; dy: number }
   | { action: 'layer'; index: number; direction: -1 | 1 }
+  | { action: 'layerAt'; index: number; destination: number }
   | { action: 'transform'; index: number; box: Box }
   | { action: 'color'; index: number; color: string }
   | { action: 'crop'; index: number; margin: number }
@@ -42,6 +45,19 @@ export function nativePage(m: WrappedPdfiumModule, bytes: Uint8Array, pageNumber
     textPage = m.FPDFText_LoadPage(page);
     const rect = alloc(16);
     const items: Item[] = [];
+    const markLength = alloc(4);
+    const markName = alloc(64);
+    function isEditorGroup(object: number) {
+      for (let i = 0; i < m.FPDFPageObj_CountMarks(object); i++) {
+        const mark = m.FPDFPageObj_GetMark(object, i);
+        if (m.FPDFPageObjMark_GetName(mark, markName, 64, markLength)) {
+          const length = mem.HEAPU32[markLength / 4];
+          if (length >= 2 && length <= 64 &&
+              new TextDecoder('utf-16le').decode(mem.HEAPU8.subarray(markName, markName + length - 2)) === 'PDFCutGroup') return true;
+        }
+      }
+      return false;
+    }
     for (let index = 0; index < m.FPDFPage_CountObjects(page); index++) {
       const obj = m.FPDFPage_GetObject(page, index);
       const type = m.FPDFPageObj_GetType(obj);
@@ -60,6 +76,7 @@ export function nativePage(m: WrappedPdfiumModule, bytes: Uint8Array, pageNumber
         index,
         kind: ['unknown', 'text', 'path', 'image', 'shading', 'form'][type] || 'unknown',
         text,
+        group: type === 5 && isEditorGroup(obj),
         x,
         y,
         w: right - x,
@@ -74,15 +91,19 @@ export function nativePage(m: WrappedPdfiumModule, bytes: Uint8Array, pageNumber
     const targets =
       edit.action === 'find'
         ? items.filter((i) => edit.search && i.kind === 'text' && i.text.includes(edit.search))
-        : 'indices' in edit
+        : edit.action === 'isolate'
+          ? Array.from({ length: m.FPDFPage_CountObjects(page) }, (_, index) => ({ index, x: 0, y: 0, w: 0, h: 0, kind: '', text: '' })).filter(item => !edit.indices.includes(item.index)).reverse()
+          : 'indices' in edit
           ? items.filter(i => edit.indices.includes(i.index)).reverse()
           : items.filter((i) => i.index === edit.index);
+    if (edit.action === 'isolate' && !targets.length) return { items, bytes, count: m.FPDF_GetPageCount(doc) };
     check(targets.length, 'No matching page object.');
     for (const item of targets) {
       const obj = m.FPDFPage_GetObject(page, item.index);
       switch (edit.action) {
+        case 'layerAt':
         case 'layer': {
-          const destination = item.index + edit.direction;
+          const destination = edit.action === 'layerAt' ? edit.destination : item.index + edit.direction;
           check(destination >= 0 && destination < m.FPDFPage_CountObjects(page), 'The object is already at the edge of the stack.');
           check(m.FPDFPage_RemoveObject(page, obj), 'Could not detach object.');
           if (!m.FPDFPage_InsertObjectAtIndex(page, obj, destination)) {
@@ -97,6 +118,27 @@ export function nativePage(m: WrappedPdfiumModule, bytes: Uint8Array, pageNumber
           m.FPDFPageObj_TransformClipPath(obj, 1, 0, 0, 1, edit.dx, edit.dy);
           break;
         }
+        case 'ungroup': {
+          const count = m.FPDFFormObj_CountObjects(obj);
+          check(item.group && count > 0, 'Select a non-empty group.');
+          const matrix = alloc(24);
+          check(m.FPDFPageObj_GetMatrix(obj, matrix), 'Could not read group position.');
+          const [a, b, c, d, e, f] = mem.HEAPF32.slice(matrix / 4, matrix / 4 + 6);
+          const children = Array.from({ length: count }, (_, index) => m.FPDFFormObj_GetObject(obj, index));
+          for (const [index, child] of children.entries()) {
+            check(child && m.FPDFFormObj_RemoveObject(obj, child), 'Could not separate group member.');
+            m.FPDFPageObj_Transform(child, a, b, c, d, e, f);
+            m.FPDFPageObj_TransformClipPath(child, a, b, c, d, e, f);
+            if (!m.FPDFPage_InsertObjectAtIndex(page, child, item.index + index)) {
+              m.FPDFPageObj_Destroy(child);
+              throw Error('Could not restore group member.');
+            }
+          }
+          check(m.FPDFPage_RemoveObject(page, obj), 'Could not remove empty group.');
+          m.FPDFPageObj_Destroy(obj);
+          break;
+        }
+        case 'isolate':
         case 'removeMany':
         case 'remove':
           check(m.FPDFPage_RemoveObject(page, obj), 'Could not remove object.');

@@ -11,6 +11,8 @@ form `MAJOR.MINOR.PATCH.0`, so `package.json` `2.1.0` becomes AppX `2.1.0.0`.
 - Rotate styled text, adjust character, line, and paragraph spacing, and wrap newly styled text to its box.
 - Import TrueType or OpenType fonts and embed a subset in the saved PDF.
 - Set opacity for newly drawn text and images. Copy editable text between PDFs within the Object Editor.
+- Group adjacent layers, ungroup PDFCut groups, copy object artwork between PDFs, and show alignment guides.
+- Load selected text cells into a table grid for editing, and reflow selected native text into a new layout box.
 - Preserve the low-resolution preview while the sharp page renders, handle unreadable worker messages, and cap editor undo history.
 
 ## [6.0.0]

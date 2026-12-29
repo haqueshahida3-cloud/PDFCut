@@ -146,3 +146,30 @@ test('object editor retains edits across undo, redo, download and reopen', async
   await expect(page.getByRole('button',{name:'Undo',exact:true})).toBeDisabled();
   await expect(objects.getByRole('option',{name:/Edited page/})).toHaveCount(1);
 });
+
+test('object editor groups, ungroups, and copies artwork across documents', async ({ page }) => {
+  const source = await PDFDocument.create();
+  const original = source.addPage([300, 400]);
+  original.drawText('Group text', { x: 50, y: 100 });
+  original.drawRectangle({ x: 60, y: 130, width: 30, height: 20 });
+  const destination = await PDFDocument.create();
+  destination.addPage([300, 400]);
+  await page.goto('/');
+  await page.locator('aside').getByRole('button', { name: 'Object editor', exact: true }).click();
+  const input = page.getByLabel('Open PDF');
+  await input.setInputFiles({ name: 'source.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) });
+  const selection = page.getByLabel('Select multiple objects', { exact: true });
+  const objects = page.getByLabel('Page object', { exact: true });
+  await selection.selectOption(['0', '1']);
+  await page.getByRole('button', { name: 'Group selected objects', exact: true }).click();
+  await expect(objects.getByRole('option', { name: 'group 1', exact: true })).toHaveCount(1);
+  await objects.selectOption('form0');
+  await page.getByRole('button', { name: 'Ungroup selected object', exact: true }).click();
+  await expect(objects.getByRole('option', { name: /Group text/ })).toHaveCount(1);
+  await selection.selectOption(['0', '1']);
+  await page.getByRole('button', { name: 'Copy objects', exact: true }).click();
+  await input.setInputFiles({ name: 'destination.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await destination.save()) });
+  await expect(objects.getByRole('option', { name: /Group text/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Paste objects', exact: true }).click();
+  await expect(objects.getByRole('option', { name: /form 1/ })).toHaveCount(1);
+});

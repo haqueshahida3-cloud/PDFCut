@@ -110,3 +110,23 @@ it('wraps styled text into editable PDF lines and applies paragraph spacing', as
   expect(items.map(item => item.text)).toEqual(['Hello', 'world', 'Final']);
   expect(items[0].y - items[2].y).toBeCloseTo(52, 0);
 });
+
+it('copies appearance as a PDF form and restores group objects', async () => {
+  const source = await PDFDocument.create();
+  const page = source.addPage([300, 400]);
+  page.drawText('Keep', { x: 40, y: 50 });
+  page.drawRectangle({ x: 70, y: 80, width: 20, height: 15 });
+  page.drawText('Exclude', { x: 150, y: 100 });
+  const isolated = nativePage(engine, await source.save(), 0, { action: 'isolate', indices: [0, 1] });
+  const pasted = await layoutPage(await blank(), 0, {
+    action: 'pasteObjects', source: isolated.bytes, sourcePage: 0,
+    group: true, bounds: { x: 35, y: 40, w: 65, h: 60 }, box: { x: 55, y: 60, w: 65, h: 60 },
+  });
+  const form = nativePage(engine, pasted.bytes, 0).items;
+  expect(form.map(item => [item.kind, item.group])).toEqual([['form', true]]);
+  const flat = nativePage(engine, pasted.bytes, 0, { action: 'ungroup', index: form[0].index });
+  const items = nativePage(engine, flat.bytes, 0).items;
+  expect(items.map(item => item.kind)).toEqual(['text', 'path']);
+  expect(items[0].text).toBe('Keep');
+  expect(items[1].x).toBeCloseTo(90);
+});

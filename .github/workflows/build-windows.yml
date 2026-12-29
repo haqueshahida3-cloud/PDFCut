@@ -134,6 +134,15 @@ jobs:
             Write-Host "::error title=PDFCut self-test ok=false::painted=$($json.painted) $workerSummary tools=$toolSummary"
             throw "PDFCut self-test report says ok=false."
           }
+          if ($json.pixels.red -lt 30 -or $json.pixels.black -lt 30 -or $json.pixels.white -lt 30) {
+            throw "PDF viewer did not preserve the smoke PDF's red, black, and white samples."
+          }
+          if ($null -eq $json.fcpMs -or $json.fcpMs -gt 2000 -or $null -eq $json.readyMs -or $json.readyMs -gt 2000) {
+            throw "Renderer exceeded the two-second startup target (readyMs=$($json.readyMs), fcpMs=$($json.fcpMs))."
+          }
+          if (Select-String -Path $stdout -Pattern 'RENDERER GONE' -Quiet) {
+            throw "Windows smoke test detected a renderer exit."
+          }
           if ($json.painted -lt 100) { throw "Viewer canvas did not paint the test PDF (painted=$($json.painted))." }
           if (-not $json.tools -or $json.tools.distinct -lt 15) {
             Write-Host "::error title=PDFCut tool smoke test failed::tools=$toolSummary $workerSummary"
