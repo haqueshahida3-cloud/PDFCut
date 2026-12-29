@@ -158,8 +158,8 @@ test('object editor groups, ungroups, and copies artwork across documents', asyn
   await page.locator('aside').getByRole('button', { name: 'Object editor', exact: true }).click();
   const input = page.getByLabel('Open PDF');
   await input.setInputFiles({ name: 'source.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) });
-  const selection = page.getByLabel('Select multiple objects', { exact: true });
-  const objects = page.getByLabel('Page object', { exact: true });
+  const selection = page.getByRole('listbox', { name: 'Select multiple objects', exact: true });
+  const objects = page.getByRole('combobox', { name: 'Page object', exact: true });
   await selection.selectOption(['0', '1']);
   await page.getByRole('button', { name: 'Group selected objects', exact: true }).click();
   await expect(objects.getByRole('option', { name: 'group 1', exact: true })).toHaveCount(1);
